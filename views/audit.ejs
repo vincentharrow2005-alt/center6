@@ -1,0 +1,138 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استودیو | تاریخچه فعالیت‌ها (Audit Trail)</title>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <style>
+        .audit-controls {
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;
+            background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border-color);
+        }
+        
+        /* استایل اختصاصی تایم‌لاین (خط زمانی) */
+        .timeline-container {
+            position: relative; padding: 20px 0;
+        }
+        .timeline-container::before {
+            content: ''; position: absolute; top: 0; bottom: 0; right: 20px; width: 4px;
+            background: #e2e8f0; border-radius: 2px;
+        }
+        .timeline-item {
+            position: relative; padding-right: 50px; margin-bottom: 25px;
+        }
+        .timeline-badge {
+            position: absolute; right: 10px; top: 0; width: 24px; height: 24px;
+            border-radius: 50%; background: var(--primary-color); border: 4px solid white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; justify-content: center; align-items: center;
+        }
+        .timeline-card {
+            background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border-color);
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); transition: 0.2s; display: flex; justify-content: space-between; align-items: center;
+        }
+        .timeline-card:hover { border-color: var(--primary-color); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); transform: translateX(-5px); }
+        
+        .log-meta { font-size: 0.85rem; color: var(--text-gray); margin-bottom: 8px; font-weight: bold; }
+        .log-desc { color: var(--text-dark); font-size: 1rem; line-height: 1.6; }
+        .log-time { background: #f1f5f9; padding: 5px 12px; border-radius: 8px; font-size: 0.85rem; color: var(--text-gray); font-weight: bold; text-align: left; min-width: 120px; }
+        
+        /* رنگ‌بندی داینامیک بج‌ها */
+        .badge-system { background: #94a3b8; }
+        .badge-upload { background: #3b82f6; }
+        .badge-status { background: #10b981; }
+        .badge-danger { background: #ef4444; }
+    </style>
+</head>
+<body>
+<%- include('sidebar') %>
+    
+
+    <main class="main-content">
+        <div style="margin-bottom: 20px;">
+            <h2>🕵️‍♂️ تاریخچه لاگ‌ها و فعالیت‌ها (Audit Trail)</h2>
+            <p style="color: var(--text-gray);">جعبه سیاه استودیو؛ ردیابی دقیق و غیرقابل تغییر تمام وقایع سیستم.</p>
+        </div>
+
+        <div class="audit-controls">
+            <div style="flex: 1; max-width: 400px;">
+                <input type="text" class="form-control" id="searchInput" placeholder="🔍 جستجو در نام اشخاص یا فعالیت‌ها..." onkeyup="filterLogs()">
+            </div>
+            <div style="color: var(--text-gray); font-size: 0.9rem;">
+                نمایش ۱۰۰ رویداد اخیر سیستم
+            </div>
+        </div>
+
+        <div class="timeline-container" id="logsContainer">
+            <div style="text-align:center; padding: 50px; color: var(--text-gray);">⏳ در حال استخراج اطلاعات از جعبه سیاه...</div>
+        </div>
+    </main>
+
+    <script src="/assets/js/app.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", async () => {
+            loadLogs();
+        });
+
+        async function loadLogs() {
+            try {
+                const res = await fetch('/api/get_logs.php');
+                const data = await res.json();
+                const container = document.getElementById('logsContainer');
+                container.innerHTML = '';
+
+                const logsArray = data.data || [];
+
+                if(logsArray.length === 0) {
+                    container.innerHTML = '<div style="text-align:center; padding: 50px; color: gray;">هیچ فعالیتی ثبت نشده است.</div>';
+                    return;
+                }
+
+                logsArray.forEach(log => {
+                    let badgeClass = 'badge-system';
+                    const actionName = log.action || '';
+                    if(actionName.includes('آپلود')) badgeClass = 'badge-upload';
+                    if(actionName.includes('وضعیت')) badgeClass = 'badge-status';
+                    if(actionName.includes('رد') || actionName.includes('حذف')) badgeClass = 'badge-danger';
+
+                    const dateObj = new Date(log.created_at);
+                    const timeStr = isNaN(dateObj.getTime()) ? (log.created_at.split(' ')[1] || '') : dateObj.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+                    const dateStr = isNaN(dateObj.getTime()) ? (log.created_at.split(' ')[0] || '') : dateObj.toLocaleDateString('fa-IR');
+
+                    container.innerHTML += `
+                        <div class="timeline-item log-entry">
+                            <div class="timeline-badge ${badgeClass}"></div>
+                            <div class="timeline-card">
+                                <div>
+                                    <div class="log-meta">👤 کاربر: ${log.username} | 🌐 آی‌پی: ${log.ip}</div>
+                                    <div class="log-desc">${actionName}</div>
+                                </div>
+                                <div class="log-time">
+                                    📅 ${dateStr}<br>⏰ ${timeStr}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            } catch(e) {
+                document.getElementById('logsContainer').innerHTML = '<div style="color:red; text-align:center;">خطا در ارتباط با سرور پایگاه داده</div>';
+            }
+        }
+
+        // فیلتر سریع لاگ‌ها
+        function filterLogs() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            const logs = document.querySelectorAll('.log-entry');
+            logs.forEach(log => {
+                const text = log.innerText.toLowerCase();
+                if(text.includes(query)) {
+                    log.style.display = 'block';
+                } else {
+                    log.style.display = 'none';
+                }
+            });
+        }
+    </script>
+</body>
+</html>

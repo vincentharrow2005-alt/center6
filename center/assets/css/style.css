@@ -1,0 +1,264 @@
+@import url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.0.0/Vazirmatn-font-face.css');
+@font-face {
+    font-family: 'AsvaCustomFont';
+    src: url('custom_font.ttf') format('truetype'), /* اگر ttf بود */
+         url('custom_font.woff') format('woff'),
+         url('custom_font.woff2') format('woff2');
+    font-display: swap;
+}
+
+/* اعمال فونت شخصی‌سازی شده در کل سیستم */
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'AsvaCustomFont', 'Vazirmatn', Tahoma, sans-serif !important; }
+:root {
+    --primary-color: #4f46e5;
+    --text-dark: #1e293b;
+    --text-gray: #64748b;
+    --bg-color: #f1f5f9;
+    --card-bg: #ffffff;
+    --border-color: #e2e8f0;
+    --sidebar-width: 260px;
+}
+
+/* خنثی‌سازی فلکس‌باکس مزاحم که مانع از پر شدن صفحه می‌شد */
+body { background-color: var(--bg-color); color: var(--text-dark); display: block; min-height: 100vh; overflow-x: hidden; }
+
+/* سایدبار و منوها (استایل‌های قبلی حفظ شد تا در صورت نیاز بقیه بخش‌ها به هم نریزد) */
+.sidebar {
+    width: var(--sidebar-width); background-color: var(--card-bg); border-left: 1px solid var(--border-color);
+    padding: 20px; position: fixed; right: 0; top: 0; height: 100vh; overflow-y: auto; transition: transform 0.3s ease; z-index: 1000;
+}
+.sidebar-overlay {
+    display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 999;
+}
+.brand { font-size: 1.5rem; font-weight: 900; color: var(--primary-color); margin-bottom: 30px; text-align: center; }
+
+/* آکاردئون منو */
+.nav-category { margin-bottom: 10px; border-bottom: 1px solid #f1f5f9; padding-bottom: 5px; }
+.category-title {
+    font-weight: bold; font-size: 0.95rem; color: var(--text-dark); cursor: pointer; display: flex; justify-content: space-between; align-items: center; padding: 10px; border-radius: 8px; transition: 0.2s;
+}
+.category-title:hover { background: #f8fafc; color: var(--primary-color); }
+.category-items { display: none; flex-direction: column; margin-top: 5px; padding-right: 15px; }
+.category-items.open { display: flex; animation: slideDown 0.3s ease; }
+@keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+.nav-link {
+    text-decoration: none; color: var(--text-gray); padding: 10px 15px; border-radius: 8px; margin-bottom: 5px; font-size: 0.95rem; transition: 0.2s; display: flex; align-items: center; gap: 10px;
+}
+.nav-link:hover, .nav-link.active { background-color: var(--primary-color); color: white; }
+
+/* محتوای اصلی و تاپ‌بار - آزادسازی کامل عرض صفحه و حذف محدودیت ۲۶۰ پیکسلی */
+.main-content { padding: 20px 40px; transition: all 0.3s ease; width: 100%; }
+
+.topbar {
+    display: flex; justify-content: space-between; align-items: center; background: white; padding: 15px 20px; 
+    border-radius: 12px; border: 1px solid var(--border-color); margin-bottom: 25px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+}
+.menu-toggle { display: none; font-size: 1.5rem; cursor: pointer; color: var(--text-dark); background: none; border: none; }
+.user-profile { display: flex; align-items: center; gap: 15px; font-weight: bold; font-size: 0.95rem; }
+.btn-logout { background: #fee2e2; color: #ef4444; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.85rem; transition: 0.2s; }
+.btn-logout:hover { background: #ef4444; color: white; }
+
+/* فرم‌ها و دکمه‌ها */
+.form-group { margin-bottom: 15px; }
+.form-group label { display: block; margin-bottom: 8px; font-weight: bold; font-size: 0.9rem; }
+.form-control { width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; outline: none; transition: 0.2s; font-family: inherit; }
+.form-control:focus { border-color: var(--primary-color); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
+.btn-primary { background-color: var(--primary-color); color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-family: inherit; font-weight: bold; transition: 0.2s; }
+.btn-primary:hover { filter: brightness(1.1); }
+.btn-outline { background-color: transparent; color: var(--primary-color); border: 2px solid var(--primary-color); padding: 10px 20px; border-radius: 8px; cursor: pointer; font-family: inherit; font-weight: bold; transition: 0.2s; }
+
+/* ریسپانسیو موبایل */
+@media (max-width: 768px) {
+    .sidebar { transform: translateX(100%); } /* پنهان کردن سایدبار در حالت عادی */
+    .sidebar.active { transform: translateX(0); } /* نمایش سایدبار با زدن دکمه */
+    .sidebar-overlay.active { display: block; }
+    .main-content { margin-right: 0; padding: 15px; width: 100%; }
+    .menu-toggle { display: block; } /* نمایش دکمه همبرگری */
+}
+/* هایلایت کردن صفحه فعال در منو */
+.sidebar-menu .active-link {
+    color: #ffffff !important;
+    background-color: rgba(255, 255, 255, 0.15);
+    border-right: 4px solid #ff4757; /* یک نوار رنگی شاخص کنار منوی فعال */
+    font-weight: bold;
+    border-radius: 4px;
+}
+
+.sidebar-menu .has-submenu.open > .submenu-toggle {
+    color: #ff4757; /* تغییر رنگ آیکونِ کشویی که باز شده است */
+}
+/* Responsive Utilities added by AI */
+.table-responsive {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 768px) {
+    .flex-responsive {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 15px !important;
+    }
+    .flex-responsive > * {
+        width: 100% !important;
+    }
+    
+    .header-actions {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 15px !important;
+    }
+    .header-actions > * {
+        width: 100%;
+    }
+    
+    .grid-responsive {
+        grid-template-columns: 1fr !important;
+    }
+
+    body {
+        overflow-x: hidden;
+    }
+    
+    table {
+        min-width: 600px; /* Ensure tables don't squish too much, allow scrolling */
+    }
+}
+
+/* Grid for filters */
+.filter-container {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+    .filter-container {
+        flex-direction: column;
+    }
+    .filter-container > * {
+        width: 100%;
+        min-width: unset !important;
+    }
+}
+
+.flex-wrap-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+@media (max-width: 768px) {
+    .form-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .org-card {
+        flex-direction: column;
+        align-items: flex-start !important;
+        gap: 15px;
+    }
+    .org-card > div {
+        width: 100%;
+        justify-content: space-between;
+    }
+    
+    .link-box {
+        flex-direction: column;
+        width: 100%;
+        align-items: flex-start !important;
+    }
+    .link-box > input {
+        width: 100% !important;
+    }
+}
+
+@media (max-width: 380px) {
+    .kanban-column {
+        min-width: 280px !important;
+        width: 280px !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .flex-responsive > div, .flex-responsive > button {
+        width: 100% !important;
+    }
+    .flex-responsive div[style*="display: flex"] {
+        flex-wrap: wrap !important;
+        justify-content: flex-start !important;
+    }
+    .flex-responsive button {
+        width: 100% !important;
+    }
+    .btn-primary, .btn-outline {
+        width: 100% !important;
+        justify-content: center;
+    }
+    .calendar-nav button {
+        flex: 1;
+    }
+}
+
+@media (max-width: 768px) {
+    .calendar-nav {
+        display: flex;
+        width: 100%;
+        gap: 10px;
+    }
+    .calendar-nav button {
+        width: auto !important;
+        flex: 1;
+    }
+    .action-buttons {
+        flex-direction: column !important;
+    }
+}
+
+/* Fix table horizontal scroll on mobile */
+@media (max-width: 768px) {
+    #list-view-container table, 
+    #list-view-container thead, 
+    #list-view-container tbody, 
+    #list-view-container th, 
+    #list-view-container td, 
+    #list-view-container tr {
+        display: block;
+        width: 100% !important;
+    }
+    #list-view-container thead tr {
+        display: none;
+    }
+    #list-view-container tr {
+        margin-bottom: 15px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 10px;
+        background: #fff;
+    }
+    #list-view-container td {
+        text-align: right !important;
+        padding: 8px 0;
+        border-bottom: 1px dashed #e2e8f0;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 5px;
+    }
+    #list-view-container td:last-child {
+        border-bottom: none;
+    }
+}
+#list-view-container table {
+    table-layout: fixed;
+    width: 100%;
+}
+#list-view-container td {
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}

@@ -1,0 +1,755 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استودیو | تنظیمات پیشرفته سیستم</title>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <style>
+        .settings-grid { display: grid; grid-template-columns: 1fr 1.5fr; gap: 30px; }
+        .settings-card { background: white; padding: 25px; border-radius: 12px; border: 1px solid var(--border-color); align-self: start; }
+        .card-title { font-size: 1.1rem; color: var(--text-dark); margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #f1f5f9; display:flex; align-items:center; gap:10px; font-weight:bold; }
+        
+        .upload-box { border: 2px dashed var(--primary-color); padding: 30px; text-align: center; border-radius: 12px; background: #f8fafc; cursor: pointer; transition: 0.2s; }
+        .upload-box:hover { background: #e0e7ff; }
+        .upload-icon { font-size: 3rem; margin-bottom: 10px; display: block; }
+
+        /* استایل‌های بخش مدیریت داده‌ها */
+        .setting-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; overflow-x: auto; }
+        .s-tab { background: none; border: none; padding: 8px 15px; cursor: pointer; font-family: inherit; font-weight: bold; color: var(--text-gray); border-radius: 8px 8px 0 0; transition: 0.2s; white-space: nowrap; }
+        .s-tab.active { color: var(--primary-color); background: #f8fafc; border-bottom: 3px solid var(--primary-color); }
+        
+        .data-list { background: #f8fafc; border: 1px solid var(--border-color); border-radius: 8px; max-height: 300px; overflow-y: auto; margin-bottom: 20px; }
+        .data-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 15px; border-bottom: 1px solid var(--border-color); }
+        .data-item:last-child { border-bottom: none; }
+        .btn-delete { background: #fee2e2; color: #ef4444; border: none; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: bold; }
+        
+        @media (max-width: 768px) { .settings-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<%- include('sidebar') %>
+<body>
+    <main class="main-content">
+        <div style="margin-bottom: 30px;">
+            <h2>⚙️ تنظیمات یکپارچه (Master Data)</h2>
+            <p style="color: var(--text-gray);">شخصی‌سازی ظاهر سیستم و مدیریت لیست‌های کشویی پایگاه داده.</p>
+        </div>
+
+        <div class="settings-grid">
+            
+            <!-- بخش 1: کتابخانه فونت‌ها -->
+            <div class="settings-card">
+                <div class="card-title"><span>🎨</span> کتابخانه فونت‌های سیستم</div>
+                
+                <div id="fontLibraryList" style="margin-bottom: 20px; max-height: 200px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; background: #f8fafc;">
+                    <div style="text-align: center; color: gray; padding: 10px;">⏳ در حال بارگذاری کتابخانه فونت...</div>
+                </div>
+
+                <div style="border-top: 1px solid var(--border-color); padding-top: 15px; margin-top: 15px;">
+                    <div style="font-weight: bold; margin-bottom: 10px; font-size: 0.9rem;">+ آپلود فونت جدید به کتابخانه</div>
+                    <form onsubmit="uploadCustomFont(event)">
+                        <div class="upload-box" style="padding: 15px;" onclick="document.getElementById('fontInput').click()">
+                            <span class="upload-icon" style="font-size: 2rem; margin-bottom: 5px;">🔤</span>
+                            <strong style="color: var(--primary-color); display: block;">انتخاب فایل فونت</strong>
+                            <div id="fileNameDisplay" style="margin-top: 5px; font-size: 0.8rem; color: var(--text-dark);">فقط فرمت‌های TTF و WOFF مجاز است</div>
+                        </div>
+                        <input type="file" id="fontInput" accept=".ttf,.woff,.woff2" style="display: none;" onchange="document.getElementById('fileNameDisplay').innerText = 'فایل: ' + this.files[0].name">
+                        <button type="submit" id="fontBtn" class="btn-primary" style="width: 100%; margin-top: 10px;">🚀 آپلود فونت</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- بخش 2: مدیریت مقادیر (داینامیک) -->
+            <div class="settings-card">
+                <div class="card-title"><span>📋</span> مدیریت مقادیر سیستم (لیست‌ها)</div>
+                
+                <div class="setting-tabs">
+                    <button class="s-tab" onclick="switchTab('studio_info', this)">اطلاعات استودیو</button>
+                    <button class="s-tab active" onclick="switchTab('content_type', this)">نوع محتوا و تعرفه</button>
+                    <button class="s-tab" onclick="switchTab('platform', this)">پلتفرم‌های انتشار</button>
+                    <button class="s-tab" onclick="switchTab('industry', this)">حوزه‌های فعالیت</button>
+                    <button class="s-tab" onclick="switchTab('stages', this)">مراحل تولید</button>
+                    <button class="s-tab" onclick="switchTab('roles', this)">سطح دسترسی</button>
+                </div>
+
+                
+                <div id="studio-settings-container" style="display: none;">
+                    <form id="studioInfoForm" onsubmit="saveStudioInfo(event)">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+                            <div>
+                                <label style="display:block; margin-bottom:5px; color:var(--text-gray);">نام استودیو</label>
+                                <input type="text" id="studio_name" name="name" class="form-control" required>
+                            </div>
+                            <div>
+                                <label style="display:block; margin-bottom:5px; color:var(--text-gray);">آدرس لوگو (URL) یا آپلود فایل</label>
+                                <div style="display: flex; gap: 8px;">
+        <input type="url" id="studio_logo" name="logo" class="form-control" placeholder="https://..." style="flex: 2;">
+        <input type="file" id="studioLogoFile" accept="image/*" style="display:none;" onchange="uploadStudioLogo(this)">
+        <button type="button" class="form-control" style="flex: 1; background: #f8fafc; color: #475569; font-weight: bold; cursor: pointer; text-align: center; border: 1px solid #cbd5e1; padding: 0 10px;" onclick="document.getElementById('studioLogoFile').click()">+ آپلود</button>
+    </div>
+                            </div>
+                            <div>
+                                <label style="display:block; margin-bottom:5px; color:var(--text-gray);">مدیریت استودیو</label>
+                                <input type="text" id="studio_manager_name" name="manager_name" class="form-control">
+                            </div>
+                            <div>
+                                <label style="display:block; margin-bottom:5px; color:var(--text-gray);">شماره تماس</label>
+                                <input type="text" id="studio_phone" name="phone" class="form-control" dir="ltr">
+                            </div>
+                            <div>
+                                <label style="display:block; margin-bottom:5px; color:var(--text-gray);">ایمیل</label>
+                                <input type="email" id="studio_email" name="email" class="form-control" dir="ltr">
+                            </div>
+                            <div>
+                                <label style="display:block; margin-bottom:5px; color:var(--text-gray);">وب‌سایت</label>
+                                <input type="text" id="studio_website" name="website" class="form-control" dir="ltr">
+                            </div>
+                            <div>
+                                <label style="display:block; margin-bottom:5px; color:var(--text-gray);">شماره شبا</label>
+                                <input type="text" id="studio_shaba" name="shaba" class="form-control" dir="ltr" placeholder="IR...">
+                            </div>
+                            <div>
+                                <label style="display:block; margin-bottom:5px; color:var(--text-gray);">شماره کارت</label>
+                                <input type="text" id="studio_card_number" name="card_number" class="form-control" dir="ltr">
+                            </div>
+                            <div>
+                                <label style="display:block; margin-bottom:5px; color:var(--text-gray);">اینستاگرام</label>
+                                <input type="text" id="studio_instagram" name="instagram" class="form-control" dir="ltr">
+                            </div>
+                            <div>
+                                <label style="display:block; margin-bottom:5px; color:var(--text-gray);">واتساپ / تلگرام</label>
+                                <input type="text" id="studio_whatsapp" name="whatsapp" class="form-control" dir="ltr">
+                            </div>
+                            <div style="grid-column: 1 / -1;">
+                                <label style="display:block; margin-bottom:5px; color:var(--text-gray);">آدرس پستی</label>
+                                <input type="text" id="studio_address" name="address" class="form-control">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn-primary" style="width:100%;">ذخیره اطلاعات استودیو</button>
+                    </form>
+                </div>
+
+                <div id="standard-settings-container">
+                <!-- لیست مقادیر -->
+                <div class="data-list" id="dataListContainer">
+                    <div style="padding: 20px; text-align: center; color: gray;">⏳ در حال بارگذاری...</div>
+                </div>
+
+                <!-- فرم افزودن / ویرایش مقدار جدید -->
+                <form onsubmit="addSetting(event)" style="background: #f1f5f9; padding: 15px; border-radius: 8px;">
+                    <div style="font-weight: bold; margin-bottom: 10px; font-size: 0.9rem;" id="formTitle">+ افزودن آیتم جدید</div>
+                    <input type="hidden" id="editItemId" value="">
+                    <div style="display: flex; gap: 10px;">
+                        <input type="text" id="newItemName" placeholder="نام (مثلا: پادکست)" class="form-control" required style="flex: 2;">
+                        <input type="number" id="newItemPrice" placeholder="قیمت پایه (تومان)" class="form-control" style="flex: 1;">
+                        <input type="text" id="newItemIcon" placeholder="آیکون/اموجی (اختیاری)" class="form-control" style="flex: 1; display: none; text-align: center;">
+                        <input type="file" id="newItemLogo" accept="image/*" style="display:none;" onchange="uploadPlatformLogo(this)">
+                        <input type="hidden" id="newItemLogoUrl" value="">
+                        <button type="button" id="uploadLogoBtn" onclick="document.getElementById('newItemLogo').click()" class="form-control" style="flex: 1; display: none; cursor:pointer; background:white; color:#334155; border:1px solid #cbd5e1; font-weight:bold;">+ آپلود لوگو</button>
+                        <div id="logoPreview" style="display:none; align-items:center; justify-content:center;"><img id="logoPreviewImg" src="" style="width:40px;height:40px;border-radius:6px;object-fit:cover;"></div>
+                        
+                        <button type="submit" id="addBtn" class="btn-primary" style="white-space: nowrap;">ثبت</button>
+                        <button type="button" id="cancelBtn" class="btn-outline" style="white-space: nowrap; display: none;" onclick="cancelEdit()">انصراف</button>
+                    </div>
+                    <div style="font-size: 0.8rem; color: gray; margin-top: 5px;">* در صورتی که آیتم قیمت ندارد، مبلغ را صفر بگذارید یا خالی رها کنید.</div>
+                </form>
+                </div>
+                
+                <div id="roles-container" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h3 style="margin: 0; color: var(--text-dark);">نقش‌ها و دسترسی‌ها</h3>
+                        <button class="btn-primary" onclick="openRoleModal()">+ افزودن نقش جدید</button>
+                    </div>
+                    
+                    <div class="data-list" id="rolesList">
+                        <div style="padding: 20px; text-align: center; color: gray;">⏳ در حال بارگذاری نقش‌ها...</div>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Role Modal -->
+    <div class="modal-overlay" id="roleModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(5px); justify-content: center; align-items: center; z-index: 1000;">
+        <div class="modal-box" style="background: white; width: 90%; max-width: 600px; padding: 30px; border-radius: 15px; max-height: 90vh; overflow-y: auto;">
+            <h3 id="roleModalTitle" style="margin-bottom: 20px;">+ افزودن نقش جدید</h3>
+            <form id="roleForm" onsubmit="saveRole(event)">
+                <input type="hidden" id="roleId">
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; font-weight: bold; color: var(--text-dark);">نام نقش (مانند مدیر داخلی):</label>
+                    <input type="text" id="roleName" class="form-control" style="width: 100%;" required>
+                </div>
+                
+                <div style="margin-top: 15px;">
+                    <label style="margin-bottom: 10px; display: block; font-weight: bold; color: var(--text-dark);">منوهای مجاز (سطح دسترسی):</label>
+                    <div style="background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid var(--border-color);" id="permissionsChecklist">
+                        
+                        <div style="margin-bottom: 15px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px;">
+                            <strong style="display: block; margin-bottom: 8px; color: var(--primary-color);">📊 داشبورد و گزارشات</strong>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-right: 10px;">
+                                <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="checkbox" name="perms" value="dashboard"> 📊 داشبورد گزارش‌ها</label>
+                            </div>
+                        </div>
+
+                        <div style="margin-bottom: 15px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px;">
+                            <strong style="display: block; margin-bottom: 8px; color: var(--primary-color);">📝 عملیات محتوا</strong>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-right: 10px;">
+                                <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="checkbox" name="perms" value="depot"> 🗂️ دپوی محتوا</label>
+                                <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="checkbox" name="perms" value="calendar"> 📅 تقویم انتشار</label>
+                                <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="checkbox" name="perms" value="smart-events"> 🎉 سامانه مناسبت‌ها</label>
+                                <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="checkbox" name="perms" value="media"> 🎨 دارایی‌های دیجیتال</label>
+                                <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="checkbox" name="perms" value="templates"> 📋 موتور قالب‌ساز</label>
+                            </div>
+                        </div>
+
+                        <div style="margin-bottom: 15px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px;">
+                            <strong style="display: block; margin-bottom: 8px; color: var(--primary-color);">🤝 امور کارفرمایان</strong>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-right: 10px;">
+                                <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="checkbox" name="perms" value="organizations"> 🏢 مدیریت سازمان‌ها</label>
+                                <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="checkbox" name="perms" value="client-portal"> 📱 پورتال کارفرما</label>
+                                <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="checkbox" name="perms" value="invoice"> 🧾 فاکتورهای مالی</label>
+                            </div>
+                        </div>
+
+                        <div style="margin-bottom: 15px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px;">
+                            <strong style="display: block; margin-bottom: 8px; color: var(--primary-color);">👥 تیم و منابع انسانی</strong>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-right: 10px;">
+                                <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="checkbox" name="perms" value="add-user"> 👤 ثبت همکاران</label>
+                                <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="checkbox" name="perms" value="leaves"> 🌴 مدیریت مرخصی‌ها</label>
+                                <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="checkbox" name="perms" value="team"> 🤝 تیم ما</label>
+                            </div>
+                        </div>
+
+                        <div style="margin-bottom: 15px;">
+                            <strong style="display: block; margin-bottom: 8px; color: var(--primary-color);">⚙️ زیرساخت و امنیت</strong>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-right: 10px;">
+                                <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="checkbox" name="perms" value="settings"> 🛠️ تنظیمات پایه</label>
+                                <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="checkbox" name="perms" value="audit"> 🕵️‍♂️ تاریخچه فعالیت‌ها</label>
+                                <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="checkbox" name="perms" value="tokens"> 🔗 سلامت توکن‌ها</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="display: flex; gap: 10px; margin-top: 25px;">
+                    <button type="submit" id="saveRoleBtn" class="btn-primary" style="flex: 1;">ذخیره نقش</button>
+                    <button type="button" class="btn-outline" style="flex: 1; border: none; background: #f1f5f9; cursor: pointer; border-radius: 8px;" onclick="document.getElementById('roleModal').style.display='none'">انصراف</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <script src="/assets/js/app.js"></script>
+    <script>
+        
+        async function loadStudioInfo() {
+            try {
+                const res = await fetch('/api/get_studio_info.php');
+                const result = await res.json();
+                if (result.status === 'success' && result.data) {
+                    const data = result.data;
+                    if (document.getElementById('studio_name')) document.getElementById('studio_name').value = data.name || '';
+                    if (document.getElementById('studio_logo')) document.getElementById('studio_logo').value = data.logo || '';
+                    if (document.getElementById('studio_phone')) document.getElementById('studio_phone').value = data.phone || '';
+                    if (document.getElementById('studio_email')) document.getElementById('studio_email').value = data.email || '';
+                    if (document.getElementById('studio_address')) document.getElementById('studio_address').value = data.address || '';
+                }
+            } catch (e) {
+                console.error('Failed to load studio info:', e);
+            }
+        }
+
+        async function saveStudioInfo(event) {
+            event.preventDefault();
+            const data = {
+                name: document.getElementById('studio_name')?.value || '',
+                logo: document.getElementById('studio_logo')?.value || '',
+                phone: document.getElementById('studio_phone')?.value || '',
+                email: document.getElementById('studio_email')?.value || '',
+                address: document.getElementById('studio_address')?.value || ''
+            };
+            try {
+                const res = await fetch('/api/save_studio_info.php', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+                if (result.status === 'success') {
+                    alert('اطلاعات استودیو با موفقیت ذخیره شد');
+                } else {
+                    alert('خطا در ذخیره اطلاعات');
+                }
+            } catch(e) {
+                console.error(e);
+                alert('خطا در ارتباط با سرور');
+            }
+        }
+
+        let allSettings = {};
+        let currentGroup = 'content_type';
+
+        document.addEventListener("DOMContentLoaded", () => {
+            loadSettings();
+            loadRoles();
+        });
+
+        // واکشی کل تنظیمات از سرور
+        async function loadSettings() {
+            try {
+                const res = await fetch('/api/manage_settings.php', { cache: 'no-store' });
+                const result = await res.json();
+                if(result.status === 'success') {
+                    allSettings = result.data;
+                    renderList();
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        // تغییر تب‌ها
+                function switchTab(group, btnElement) {
+            document.querySelectorAll('.s-tab').forEach(b => b.classList.remove('active'));
+            btnElement.classList.add('active');
+            currentGroup = group;
+            
+            const stdContainer = document.getElementById('standard-settings-container');
+            const rolesContainer = document.getElementById('roles-container');
+            const studioContainer = document.getElementById('studio-settings-container');
+            
+            stdContainer.style.display = 'none';
+            if (rolesContainer) rolesContainer.style.display = 'none';
+            if (studioContainer) studioContainer.style.display = 'none';
+            
+            if (group === 'roles') {
+                if (rolesContainer) rolesContainer.style.display = 'block';
+                return;
+            } else if (group === 'studio_info') {
+                if (studioContainer) studioContainer.style.display = 'block';
+                loadStudioInfo();
+                return;
+            } else {
+                stdContainer.style.display = 'block';
+            }
+
+            const priceInput = document.getElementById('newItemPrice');
+            const iconInput = document.getElementById('newItemIcon');
+            const logoBtn = document.getElementById('uploadLogoBtn');
+            const logoPreview = document.getElementById('logoPreview');
+            
+            if(group === 'content_type') {
+                priceInput.style.display = 'block';
+                iconInput.style.display = 'none';
+                logoBtn.style.display = 'none';
+            } else if (group === 'platform') {
+                priceInput.style.display = 'none';
+                iconInput.style.display = 'block';
+                logoBtn.style.display = 'block';
+            } else {
+                priceInput.style.display = 'none';
+                iconInput.style.display = 'none';
+                logoBtn.style.display = 'none';
+            }
+            logoPreview.style.display = 'none';
+            document.getElementById('newItemLogoUrl').value = '';
+            
+            renderList();
+        }
+
+        // رندر کردن لیست بر اساس تب فعال
+        function renderList() {
+            const container = document.getElementById('dataListContainer');
+            container.innerHTML = '';
+            const items = allSettings[currentGroup] || [];
+
+            if(items.length === 0) {
+                container.innerHTML = '<div style="padding: 20px; text-align: center; color: gray;">هیچ آیتمی یافت نشد.</div>';
+                return;
+            }
+
+            Array.from(items).forEach(item => {
+                const formatMoney = new Intl.NumberFormat('fa-IR').format(item.base_price || 0);
+                const priceBadge = (currentGroup === 'content_type' && item.base_price > 0) 
+                    ? `<span style="background: #e0e7ff; color: #4f46e5; padding: 2px 8px; border-radius: 10px; font-size: 0.8rem; margin-right: 10px;">${formatMoney} تومان</span>` 
+                    : '';
+                const iconBadge = (currentGroup === 'platform' && item.icon) 
+                    ? `<span style="margin-right: 5px; font-size: 1.2rem;">${item.icon}</span>` 
+                    : '';
+
+                const iconHtml = (currentGroup === 'platform' && item.logo_url) ? `<img src="${item.logo_url}" style="width:24px; height:24px; border-radius:50%; object-fit:cover; vertical-align:middle; margin-right:5px;">` : iconBadge;
+                    container.innerHTML += `
+                    <div class="data-item">
+                        <div>
+                            <strong style="color: var(--text-dark);">${iconHtml} ${item.setting_key}</strong>
+                            ${priceBadge}
+                        </div>
+                        <div style="display: flex; gap: 5px;">
+                            <button onclick="prepareEditSetting(${item.id}, '${item.setting_key.replace(/'/g, "\'")}', ${item.base_price || 0}, '${item.icon || ''}', '${item.logo_url || ''}')" style="background: #e0f2fe; color: #0284c7; border: none; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: bold;">ویرایش</button>
+                            <button onclick="deleteSetting(${item.id})" class="btn-delete">حذف</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // آماده سازی برای ویرایش
+        function prepareEditSetting(id, key, price, icon = '', logo_url = '') {
+            document.getElementById('editItemId').value = id;
+            document.getElementById('newItemName').value = key;
+            document.getElementById('newItemPrice').value = price || '';
+            document.getElementById('newItemIcon').value = icon || '';
+            document.getElementById('newItemLogoUrl').value = logo_url || '';
+            if (logo_url && currentGroup === 'platform') {
+                document.getElementById('logoPreviewImg').src = logo_url;
+                document.getElementById('logoPreview').style.display = 'flex';
+                document.getElementById('uploadLogoBtn').style.display = 'none';
+            } else {
+                document.getElementById('logoPreview').style.display = 'none';
+                if(currentGroup === 'platform') document.getElementById('uploadLogoBtn').style.display = 'block';
+            }
+            document.getElementById('formTitle').innerText = '✏️ ویرایش آیتم';
+            document.getElementById('addBtn').innerText = 'ذخیره تغییرات';
+            document.getElementById('cancelBtn').style.display = 'inline-block';
+        }
+
+        // لغو ویرایش
+        function cancelEdit() {
+            document.getElementById('editItemId').value = '';
+            document.getElementById('newItemName').value = '';
+            document.getElementById('newItemPrice').value = '';
+            document.getElementById('newItemIcon').value = '';
+            document.getElementById('newItemLogoUrl').value = '';
+            document.getElementById('logoPreview').style.display = 'none';
+            if (currentGroup === 'platform') document.getElementById('uploadLogoBtn').style.display = 'block';
+            
+            document.getElementById('formTitle').innerText = '+ افزودن آیتم جدید';
+            document.getElementById('addBtn').innerText = 'ثبت';
+            document.getElementById('cancelBtn').style.display = 'none';
+        }
+
+        
+        async function uploadStudioLogo(input) {
+            if (!input.files || input.files.length === 0) return;
+            const file = input.files[0];
+            const formData = new FormData();
+            formData.append('image', file);
+            
+            try {
+                const res = await fetch('/api/upload_image.php', { method: 'POST', body: formData });
+                const result = await res.json();
+                if (result.status === 'success') {
+                    document.getElementById('studio_logo').value = result.url;
+                } else {
+                    alert('خطا در آپلود: ' + result.message);
+                }
+            } catch(e) { console.error(e); alert('خطا در ارتباط با سرور'); }
+        }
+
+
+        async function uploadPlatformLogo(input) {
+            if (input.files && input.files[0]) {
+                const formData = new FormData();
+                formData.append('image', input.files[0]);
+                try {
+                    const btn = document.getElementById('uploadLogoBtn');
+                    const originalText = btn.innerText;
+                    btn.innerText = '⏳';
+                    const res = await fetch('/api/upload_image.php', { method: 'POST', body: formData });
+                    const result = await res.json();
+                    if (result.status === 'success') {
+                        document.getElementById('newItemLogoUrl').value = result.url;
+                        document.getElementById('logoPreviewImg').src = result.url;
+                        document.getElementById('logoPreview').style.display = 'flex';
+                        btn.style.display = 'none';
+                    } else { alert('خطا: ' + result.message); btn.innerText = originalText; }
+                } catch(e) { console.error(e); alert('خطا در آپلود عکس'); }
+            }
+        }
+
+        // افزودن یا ویرایش آیتم جدید در دیتابیس
+        async function addSetting(e) {
+            e.preventDefault();
+            const btn = document.getElementById('addBtn');
+            btn.disabled = true;
+
+            const editId = document.getElementById('editItemId').value;
+
+            const payload = {
+                action: editId ? 'edit' : 'add',
+                group: currentGroup,
+                key: document.getElementById('newItemName').value,
+                price: document.getElementById('newItemPrice').value || 0
+            };
+
+            if (editId) {
+                payload.id = parseInt(editId);
+            }
+
+            try {
+                const res = await fetch('/api/manage_settings.php', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const result = await res.json();
+                if(result.status === 'success') {
+                    cancelEdit();
+                    loadSettings();
+            loadRoles();
+                } else alert('❌ ' + result.message);
+            } catch(err) { alert('خطا در ارتباط با سرور'); }
+            finally { btn.disabled = false; }
+        }
+
+        // حذف نرم آیتم
+        async function deleteSetting(id) {
+            if(!confirm('آیا از غیرفعال کردن این آیتم مطمئن هستید؟ (آیتم از فرم‌ها حذف می‌شود اما فاکتورهای قدیمی دست‌نخورده می‌مانند)')) return;
+            
+            try {
+                const res = await fetch('/api/manage_settings.php', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ action: 'delete', id: id, group: currentGroup })
+                });
+                const result = await res.json();
+                if(result.status === 'success') {
+                    loadSettings();
+                    loadRoles();
+                } else alert('❌ ' + result.message);
+            } catch(err) { alert('خطا در ارتباط با سرور'); }
+        }
+
+        // مدیریت کتابخانه فونت‌ها
+        async function loadFonts() {
+            try {
+                const res = await fetch('/api/get_fonts.php');
+                const result = await res.json();
+                const container = document.getElementById('fontLibraryList');
+                if(result.status === 'success') {
+                    if (result.fonts.length === 0) {
+                        container.innerHTML = '<div style="text-align: center; color: gray; padding: 10px;">هیچ فونتی در کتابخانه وجود ندارد.</div>';
+                        return;
+                    }
+                    container.innerHTML = '';
+                    result.fonts.forEach(font => {
+                        container.innerHTML += `
+                            <div class="flex-responsive" style="display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #e2e8f0;">
+                                <div style="font-family: inherit; font-size: 0.9rem;">${font}</div>
+                                <div style="display: flex; gap: 5px;">
+                                    <button onclick="renameFont('${font}')" style="background: #fef08a; color: #854d0e; border: none; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: bold;">ویرایش نام</button>
+                                    <button onclick="deleteFont('${font}')" class="btn-delete" style="padding: 4px 10px;">حذف</button>
+                                    <button onclick="setActiveFont('${font}')" style="background: #e0f2fe; color: #0284c7; border: none; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: bold;">اعمال</button>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+            } catch(e) { console.error("Error loading fonts", e); }
+        }
+
+        async function renameFont(oldName) {
+            const newName = prompt('نام جدید فونت را وارد کنید:', oldName);
+            if (!newName || newName === oldName) return;
+            
+            try {
+                const res = await fetch('/api/rename_font.php', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ oldFilename: oldName, newFilename: newName })
+                });
+                const result = await res.json();
+                if(result.status === 'success') {
+                    loadFonts();
+                } else alert('❌ ' + result.message);
+            } catch(err) { alert('خطا در ارتباط با سرور'); }
+        }
+
+        async function deleteFont(filename) {
+            if(!confirm('آیا از حذف این فونت مطمئن هستید؟')) return;
+            
+            try {
+                const res = await fetch('/api/delete_font.php', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ filename })
+                });
+                const result = await res.json();
+                if(result.status === 'success') {
+                    loadFonts();
+                } else alert('❌ ' + result.message);
+            } catch(err) { alert('خطا در ارتباط با سرور'); }
+        }
+
+        async function setActiveFont(filename) {
+            try {
+                const res = await fetch('/api/set_active_font.php', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ filename })
+                });
+                const result = await res.json();
+                if(result.status === 'success') {
+                    alert('✅ ' + result.message);
+                    window.location.reload(true);
+                } else alert('❌ ' + result.message);
+            } catch(err) { alert('خطا در ارتباط با سرور'); }
+        }
+
+        async function uploadCustomFont(e) {
+            e.preventDefault();
+            const fileInput = document.getElementById('fontInput');
+            if(fileInput.files.length === 0) { alert("لطفا یک فایل فونت انتخاب کنید!"); return; }
+            
+            const btn = document.getElementById('fontBtn');
+            btn.innerText = "⏳ در حال آپلود..."; 
+            btn.disabled = true;
+            
+            const reader = new FileReader();
+            reader.onload = async (event) => {
+                const base64Font = event.target.result;
+                try {
+                    const res = await fetch('/api/upload_font.php', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ font: base64Font, filename: fileInput.files[0].name })
+                    });
+                    const result = await res.json();
+                    if(result.status === 'success') { 
+                        alert('🎉 ' + result.message); 
+                        window.location.reload(true); 
+                    } else { alert('❌ ' + result.message); }
+                } catch(err) { alert("خطا در ارتباط با سرور"); } 
+                finally { btn.innerText = "🚀 آپلود فونت"; btn.disabled = false; }
+            };
+            reader.readAsDataURL(fileInput.files[0]);
+        }
+
+        // فراخوانی در لود اولیه
+        document.addEventListener("DOMContentLoaded", () => {
+            loadFonts();
+        });
+    
+        let rolesData = [];
+        async function loadRoles() {
+            try {
+                const res = await fetch('/api/manage_roles.php');
+                const result = await res.json();
+                if(result.status === 'success') {
+                    rolesData = result.data;
+                    renderRoles();
+                }
+            } catch(e) {}
+        }
+        
+        function renderRoles() {
+            const container = document.getElementById('rolesList');
+            container.innerHTML = '';
+            
+            // mappings for persian names
+            const permNames = {
+                'dashboard': 'داشبورد گزارش‌ها',
+                'depot': 'دپوی محتوا',
+                'calendar': 'تقویم انتشار',
+                'smart-events': 'سامانه مناسبت‌ها',
+                'media': 'دارایی‌های دیجیتال',
+                'templates': 'موتور قالب‌ساز',
+                'organizations': 'مدیریت سازمان‌ها',
+                'client-portal': 'پورتال کارفرما',
+                'invoice': 'فاکتورهای مالی',
+                'add-user': 'ثبت همکاران',
+                'leaves': 'مدیریت مرخصی‌ها',
+                'team': 'تیم ما',
+                'settings': 'تنظیمات پایه',
+                'audit': 'تاریخچه فعالیت‌ها',
+                'tokens': 'سلامت توکن‌ها'
+            };
+            
+            rolesData.forEach(r => {
+                const pList = r.permissions.map(p => permNames[p] || p).join('، ');
+                container.innerHTML += `
+                    <div class="data-item">
+                        <div>
+                            <div style="font-weight: bold; color: var(--text-dark);">${r.name}</div>
+                            <div style="font-size: 0.8rem; color: #64748b; margin-top: 5px; max-width: 400px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${pList}">${pList || 'بدون دسترسی'}</div>
+                        </div>
+                        <div>
+                            <button style="background: #e0f2fe; color: #0284c7; border: none; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: bold; margin-left: 5px;" onclick="editRole(${r.id})">ویرایش</button>
+                            <button style="background: #fee2e2; color: #ef4444; border: none; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: bold;" onclick="deleteRole(${r.id})">حذف</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+        
+        function openRoleModal() {
+            document.getElementById('roleModal').style.display = 'flex';
+            document.getElementById('roleForm').reset();
+            document.getElementById('roleId').value = '';
+            document.getElementById('roleModalTitle').innerText = '+ افزودن نقش جدید';
+            document.getElementById('saveRoleBtn').innerText = 'ذخیره نقش';
+        }
+        
+        function editRole(id) {
+            const r = rolesData.find(x => x.id == id);
+            if(!r) return;
+            document.getElementById('roleModal').style.display = 'flex';
+            document.getElementById('roleForm').reset();
+            document.getElementById('roleId').value = r.id;
+            document.getElementById('roleName').value = r.name;
+            
+            document.querySelectorAll('input[name="perms"]').forEach(chk => {
+                chk.checked = r.permissions.includes(chk.value);
+            });
+            
+            document.getElementById('roleModalTitle').innerText = '✏️ ویرایش نقش';
+            document.getElementById('saveRoleBtn').innerText = 'ذخیره تغییرات';
+        }
+        
+        async function saveRole(e) {
+            e.preventDefault();
+            const id = document.getElementById('roleId').value;
+            const name = document.getElementById('roleName').value;
+            const perms = Array.from(document.querySelectorAll('input[name="perms"]:checked')).map(chk => chk.value);
+            
+            const payload = {
+                action: id ? 'edit' : 'add',
+                id: id,
+                name: name,
+                permissions: perms
+            };
+            
+            const btn = document.getElementById('saveRoleBtn');
+            const originalText = btn.innerText;
+            btn.innerText = '⏳'; btn.disabled = true;
+            
+            try {
+                const res = await fetch('/api/manage_roles.php', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if(data.status === 'success') {
+                    document.getElementById('roleModal').style.display = 'none';
+                    loadRoles();
+                } else alert('خطا: ' + data.message);
+            } catch(err) { alert('خطا در ارتباط با سرور'); }
+            finally { btn.innerText = originalText; btn.disabled = false; }
+        }
+        
+        async function deleteRole(id) {
+            if(!confirm('آیا از حذف این نقش مطمئن هستید؟')) return;
+            try {
+                await fetch('/api/manage_roles.php', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ action: 'delete', id: id })
+                });
+                loadRoles();
+            } catch(e) {}
+        }
+
+    </script>
+</body>
+</html>

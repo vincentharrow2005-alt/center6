@@ -1,0 +1,161 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استودیو | مدیریت مرخصی‌ها</title>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <style>
+        .leave-card { background: white; border: 1px solid var(--border-color); padding: 20px; border-radius: 12px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; transition: 0.2s; }
+        .leave-card:hover { border-color: var(--primary-color); }
+        .status-badge { padding: 5px 12px; border-radius: 15px; font-size: 0.85rem; font-weight: bold; }
+        .status-active { background: #d1fae5; color: #065f46; border: 1px solid #34d399; }
+        .status-leave { background: #fee2e2; color: #ef4444; border: 1px solid #f87171; }
+    </style>
+</head>
+<%- include('sidebar') %>
+<body>
+    
+
+    <main class="main-content">
+        <div style="margin-bottom: 30px;">
+            <h2>🌴 مدیریت مرخصی و جانشین‌پروری</h2>
+            <p style="color: var(--text-gray);">جلوگیری از توقف تولید محتوا با انتقال موقت تسک‌ها به شخص جایگزین.</p>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 30px;">
+            
+            <div style="background: white; padding: 25px; border-radius: 12px; border: 1px solid var(--border-color); align-self: start;">
+                <h3 style="margin-bottom: 20px; color: var(--text-dark); border-bottom: 1px solid #f1f5f9; padding-bottom: 10px;">ثبت مرخصی جدید</h3>
+                <form onsubmit="submitLeave(event)">
+                    <div class="form-group">
+                        <label>همکار متقاضی مرخصی:</label>
+                        <select id="leaveUser" class="form-control" required>
+                            <option value="">در حال لود...</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>جانشین موقت (انتقال تسک‌ها):</label>
+                        <select id="substituteUser" class="form-control">
+                            <option value="">بدون جانشین (تسک‌ها معلق می‌مانند)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>از تاریخ (شمسی):</label>
+                        <input type="text" id="startDate" class="form-control" placeholder="1403/08/01" required>
+                    </div>
+                    <div class="form-group">
+                        <label>تا تاریخ (شمسی):</label>
+                        <input type="text" id="endDate" class="form-control" placeholder="1403/08/05" required>
+                    </div>
+                    <button type="submit" class="btn-primary" style="width: 100%; margin-top: 10px;" id="saveBtn">💾 ثبت و انتقال تسک‌ها</button>
+                </form>
+            </div>
+
+            <div style="background: white; padding: 25px; border-radius: 12px; border: 1px solid var(--border-color);">
+                <h3 style="margin-bottom: 20px; color: var(--text-dark); border-bottom: 1px solid #f1f5f9; padding-bottom: 10px;">وضعیت لحظه‌ای حضور تیم</h3>
+                <div id="teamStatusList">
+                    <div style="text-align:center; color:gray; padding: 30px;">⏳ در حال بارگذاری از دیتابیس...</div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script src="/assets/js/app.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", loadColleagues);
+
+        // واکشی لیست همکاران و رندر کردن در کشویی‌ها و لیست
+        async function loadColleagues() {
+            try {
+                const res = await fetch('/api/get_colleagues.php');
+                const data = await res.json();
+                
+                const userSelect = document.getElementById('leaveUser');
+                const subSelect = document.getElementById('substituteUser');
+                const list = document.getElementById('teamStatusList');
+                
+                userSelect.innerHTML = '<option value="">-- انتخاب کنید --</option>';
+                // پاک نکردن گزینه دیفالتِ جانشین
+                subSelect.innerHTML = '<option value="">بدون جانشین (تسک‌ها معلق می‌مانند)</option>';
+                list.innerHTML = '';
+
+                data.users.forEach(u => {
+                    const opt = `<option value="${u.id}">${u.full_name}</option>`;
+                    userSelect.innerHTML += opt;
+                    subSelect.innerHTML += opt;
+
+                    const isLeave = u.status === 'on_leave';
+                    const badge = isLeave ? '<span class="status-badge status-leave">در مرخصی ✈️</span>' : '<span class="status-badge status-active">حاضر در استودیو ✅</span>';
+                    
+                    list.innerHTML += `
+                        <div class="leave-card">
+                            <div style="font-weight: bold; font-size: 1.1rem; color: var(--text-dark);">👤 ${u.full_name}</div>
+                            ${badge}
+                        </div>
+                    `;
+                });
+            } catch(e) {
+                console.error(e);
+                document.getElementById('teamStatusList').innerHTML = '<div style="color:red; text-align:center;">خطا در ارتباط با سرور</div>';
+            }
+        }
+
+        // ارسال فرم به بک‌اند
+        async function submitLeave(e) {
+            e.preventDefault();
+            const btn = document.getElementById('saveBtn');
+            btn.innerText = '⏳ در حال پردازش...';
+            btn.disabled = true;
+
+            let sDate = document.getElementById('startDate').value;
+            let eDate = document.getElementById('endDate').value;
+            if (sDate && eDate && sDate > eDate) {
+                const temp = sDate;
+                sDate = eDate;
+                eDate = temp;
+                document.getElementById('startDate').value = sDate;
+                document.getElementById('endDate').value = eDate;
+            }
+            const payload = {
+                user_id: document.getElementById('leaveUser').value,
+                substitute_id: document.getElementById('substituteUser').value,
+                start_date: sDate,
+                end_date: eDate
+            };
+
+            // جلوگیری از انتخاب یک شخص به عنوان جانشین خودش!
+            if(payload.user_id === payload.substitute_id) {
+                alert("شخص متقاضی نمی‌تواند جانشین خودش باشد!");
+                btn.innerText = '💾 ثبت و انتقال تسک‌ها';
+                btn.disabled = false;
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/save_leave.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await res.json();
+                
+                if(result.status === 'success') {
+                    alert('🎉 ' + result.message);
+                    e.target.reset();
+                    loadColleagues(); // آپدیت زنده صفحه بدون رفرش
+                } else {
+                    alert('❌ خطا: ' + result.message);
+                }
+            } catch(err) {
+                alert('خطا در ارتباط با سرور پایگاه داده!');
+            } finally {
+                btn.innerText = '💾 ثبت و انتقال تسک‌ها';
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

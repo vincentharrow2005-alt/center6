@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استودیو | آرشیو محتوا</title>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <style>
+        .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; margin-top: 20px; }
+        .content-card { background: white; border: 1px solid var(--border-color); padding: 20px; border-radius: 12px; display: flex; flex-direction: column; position: relative; transition: 0.2s; }
+        .content-card:hover { border-color: var(--primary-color); box-shadow: 0 5px 15px rgba(0,0,0,0.05); transform: translateY(-3px); }
+        .btn-restore { background: #dcfce3; color: #16a34a; border: 1px solid #bbf7d0; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: bold; margin-top: 15px; text-align: center; }
+    </style>
+</head>
+<%- include('sidebar') %>
+<body>
+    <div class="main-content">
+        <div class="header">
+            <div>
+                <h1>🗄️ آرشیو محتواهای آماده</h1>
+                <p style="color: #64748b; margin-top: 5px;">محتواهای تکمیل شده و آماده انتشار که فعلاً بایگانی شده‌اند</p>
+            </div>
+        </div>
+
+        <div class="cards-grid" id="archiveGrid">
+            <!-- Loading -->
+            <p>در حال بارگذاری...</p>
+        </div>
+    </div>
+
+    <script>
+        async function loadData() {
+            try {
+                const res = await fetch('/api/get_depot_contents.php');
+                const result = await res.json();
+                const items = result.data || [];
+                
+                // Only show archived items
+                const archivedItems = items.filter(c => c.status === 'archived');
+                
+                renderArchive(archivedItems);
+            } catch (err) {
+                console.error(err);
+                alert('خطا در دریافت اطلاعات');
+            }
+        }
+
+        function renderArchive(items) {
+            const grid = document.getElementById('archiveGrid');
+            grid.innerHTML = '';
+            
+            if (items.length === 0) {
+                grid.innerHTML = '<p style="color: #64748b; grid-column: 1/-1; text-align: center;">هیچ محتوایی در آرشیو یافت نشد.</p>';
+                return;
+            }
+
+            Array.from(items).forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'content-card';
+                card.innerHTML = `
+                    <h3 style="margin: 0 0 10px 0; font-size: 1.1rem; color: #1e293b;">${item.title || 'بدون عنوان'}</h3>
+                    <div style="font-size: 0.85rem; color: #64748b; margin-bottom: 5px;">
+                        🏢 سازمان: ${item.org_name || 'نامشخص'}
+                    </div>
+                    <div style="font-size: 0.85rem; color: #64748b; margin-bottom: 5px;">
+                        📌 نوع: <span style="background: #e0e7ff; color: #4f46e5; padding: 2px 6px; border-radius: 4px;">${item.content_type || 'نامشخص'}</span>
+                    </div>
+                    ${item.collection_id ? '<div style="font-size: 0.85rem; color: #64748b; margin-bottom: 5px;">📁 مجموعه دارد</div>' : ''}
+                    <button class="btn-restore" onclick="restoreContent(${item.id})">بازگردانی به دپو (آماده انتشار)</button>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        async function restoreContent(id) {
+            if(!confirm('آیا مایلید این محتوا را به دپو (وضعیت تکمیل شده) بازگردانید؟')) return;
+            try {
+                const res = await fetch('/api/add_content.php', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ action: 'update_status', id: parseInt(id), status: 'done' })
+                });
+                const result = await res.json();
+                if (result.status === 'success') {
+                    loadData();
+                } else {
+                    alert(result.message);
+                }
+            } catch(e) {
+                alert('خطا در ارتباط با سرور');
+            }
+        }
+
+        loadData();
+    </script>
+</body>
+</html>

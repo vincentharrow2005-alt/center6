@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استودیو | سامانه مناسبت‌های هوشمند</title>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/jalaali-js/dist/jalaali.min.js"></script>
+    <style>
+        .calendar-container {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+            border: 1px solid var(--border-color);
+        }
+        .calendar-header-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 15px;
+        }
+        .calendar-nav button {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            padding: 8px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: 0.2s;
+        }
+        .calendar-nav button:hover {
+            background: #e2e8f0;
+        }
+        .calendar-grid { 
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 10px;
+        }
+        .calendar-day-name {
+            text-align: center;
+            font-weight: bold;
+            color: #64748b;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f1f5f9;
+        }
+        .calendar-cell {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            min-height: 100px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .calendar-cell:hover {
+            background: #f8fafc;
+        }
+        .calendar-cell.empty-cell {
+            background: #f1f5f9;
+            cursor: default;
+        }
+        .calendar-cell.today {
+            background: #eff6ff;
+            box-shadow: inset 0 0 0 2px var(--primary-color);
+        }
+        .day-number {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #64748b;
+            margin-bottom: 10px;
+            width: 100%;
+            text-align: right;
+        }
+        .today .day-number {
+            color: var(--primary-color);
+        }
+        
+        .event-badge {
+            font-size: 0.75rem;
+            padding: 4px 8px;
+            border-radius: 6px;
+            margin-bottom: 4px;
+            width: 100%;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            border: 1px solid transparent;
+        }
+        .event-badge input { margin: 0; cursor: pointer; }
+        
+        /* List View styles */
+        .list-view-container {
+            display: none;
+            background: white;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            padding: 20px;
+            overflow-x: auto;
+        }
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(5px); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-box { background: white; width: 90%; max-width: 500px; padding: 30px; border-radius: 15px; text-align: center; }
+    </style>
+</head>
+<body>
+    <%- include('sidebar') %>
+    <main class="main-content">
+        <div class="flex-responsive" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <div>
+                <h2>🎉 مدیریت بانک مناسبت‌ها</h2>
+                <p style="color: var(--text-gray);">محیط همکاران استودیو برای مدیریت و افزودن مناسبت‌های تقویمی.</p>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: center;" class="action-buttons">
+                <button class="btn-primary" onclick="openAddEventModal()" style="background: #3b82f6;">➕ افزودن مناسبت جدید</button>
+                <button class="btn-primary" onclick="document.getElementById('excelUpload').click()" style="background: #10b981;">📥 آپلود گروهی اکسل</button>
+                <button class="btn-outline" onclick="document.getElementById('excelGuideModal').style.display='flex'" style="border: 1px solid #10b981; color: #10b981; background: transparent;">💡 راهنمای اکسل</button>
+                <input type="file" id="excelUpload" accept=".xlsx, .xls" style="display: none;" onchange="uploadExcelFile(this)">
+            </div>
+        </div>
+
+        <div class="calendar-container">
+            <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 15px;">
+                <label style="font-weight: bold; color: var(--primary-color);">انتخاب سازمان برای مشاهده تقویم:</label>
+                <select id="viewOrgSelector" onchange="renderCalendar()" style="padding: 8px 15px; border-radius: 6px; border: 1px solid #ddd; width: 300px;">
+                    <option value="">تقویم عمومی (همه سازمان‌ها)</option>
+                </select>
+            </div>
+            <div class="calendar-header-actions flex-responsive" style="flex-wrap: wrap; gap: 15px;">
+                <div class="calendar-nav">
+                    <button onclick="changeMonth(-1)">ماه قبل</button>
+                    <button onclick="goToToday()">امروز</button>
+                    <button id="viewToggleBtn" onclick="toggleViewMode()" style="margin-right: 15px;">📋 نمایش فهرستی</button>
+                </div>
+                
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <h2 id="current-month-label" style="margin: 0; color: var(--primary-color); font-size: 1.8rem; font-weight: 900;">...</h2>
+                </div>
+                
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <div class="calendar-nav">
+                        <button onclick="changeMonth(1)">ماه بعد</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="list-view-container" class="list-view-container">
+                <div class="table-responsive"><table style="width: 100%; border-collapse: collapse; text-align: right;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid #e2e8f0; color: #64748b; font-size: 0.95rem;">
+                            <th style="padding: 12px 10px;">روز</th>
+                            <th style="padding: 12px 10px;">عنوان مناسبت</th>
+                            <th style="padding: 12px 10px;">نوع تقویم</th>
+                        </tr>
+                    </thead>
+                    <tbody id="list-view-body">
+                    </tbody>
+                </table></div>
+            </div>
+
+            <div class="table-responsive"><div class="calendar-grid" id="calendar-grid">
+                <div class="calendar-day-name">شنبه</div>
+                <div class="calendar-day-name">یک‌شنبه</div>
+                <div class="calendar-day-name">دوشنبه</div>
+                <div class="calendar-day-name">سه‌شنبه</div>
+                <div class="calendar-day-name">چهارشنبه</div>
+                <div class="calendar-day-name">پنج‌شنبه</div>
+                <div class="calendar-day-name">جمعه</div>
+            </div></div>
+            
+            <div class="flex-responsive" style="display: flex; justify-content: space-between; align-items: center; border-top: 2px solid #f1f5f9; padding-top: 20px; margin-top: 20px;">
+                <div style="color: var(--text-gray); font-weight: bold;">ساخت لینک انتخاب برای کارفرما</div>
+                <div style="display: flex; gap: 15px; align-items: center;">
+                    <select id="orgSelector" class="form-control" style="width: 200px; padding:8px; border-radius:6px; border:1px solid #ddd;">
+                        <option value="">-- انتخاب کارفرما --</option>
+                    </select>
+                    <button class="btn-primary" style="background: #10b981; padding: 10px 20px;" onclick="generateClientLink()">🔗 تولید لینک اختصاصی</button>
+                </div>
+            </div>
+            
+            <div id="linkContainer" style="display: none; margin-top: 15px; padding: 15px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; text-align: center;">
+                <p style="margin-bottom: 10px; color: #166534; font-weight: bold;">لینک اختصاصی برای ارسال به کارفرما تولید شد:</p>
+                <div style="display: flex; gap: 10px; justify-content: center; align-items: center;">
+                    <input type="text" id="clientLinkInput" readonly style="width: 60%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; direction: ltr; text-align: left;">
+                    <button class="btn-primary" style="background: #3b82f6;" onclick="copyClientLink()">کپی لینک</button>
+                    <a id="clientLinkAnchor" href="#" target="_blank" style="background: #f1f5f9; color: #334155; padding: 10px 15px; border-radius: 6px; text-decoration: none; border: 1px solid #cbd5e1;">مشاهده</a>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    
+    <div class="modal-overlay" id="dayDetailModal" style="display: none;">
+        <div class="modal-box" style="text-align: right; max-width: 400px; width: 100%;">
+            <div class="flex-responsive" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h3 id="dayDetailTitle" style="color: var(--primary-color); margin: 0;"></h3>
+                <button onclick="closeDayDetailModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #94a3b8;">&times;</button>
+            </div>
+            <div id="dayDetailList" style="margin-bottom: 20px; display: flex; flex-direction: column; gap: 10px;">
+                <!-- Events will be populated here -->
+            </div>
+            <button class="btn-primary" id="dayDetailAddBtn" style="background: #3b82f6; width: 100%;" onclick="openAddEventFromDay()">➕ افزودن مناسبت</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="addEventModal">
+
+        <div class="modal-box" style="text-align: right;">
+            <h2 id="addEventModalTitle" style="color: var(--primary-color); margin-bottom: 20px;">افزودن مناسبت جدید</h2>
+            <input type="hidden" id="editEventId" value="">
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; color: #64748b; font-weight: bold;">عنوان مناسبت</label>
+                <input type="text" id="newEventTitle" placeholder="مثال: روز جهانی عکاسی" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box;">
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; color: #64748b; font-weight: bold;">نوع تقویم</label>
+                <select id="newEventType" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box;">
+                    <option value="shamsi">ملی (شمسی) - تکرار شونده در تقویم شمسی</option>
+                    <option value="ghamari">مذهبی (قمری) - تکرار شونده در تقویم قمری</option>
+                    <option value="miladi">جهانی (میلادی) - تکرار شونده در تقویم میلادی</option>
+                    
+                </select>
+            </div>
+            
+            <div style="margin-bottom: 25px;">
+                <label style="display: block; margin-bottom: 5px; color: #64748b; font-weight: bold;">روز رویداد (در تقویم شمسی امسال)</label>
+                <div style="display: flex; gap: 10px;">
+                    <input type="number" id="newEventDay" placeholder="روز" min="1" max="31" style="flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 6px;">
+                    <select id="newEventMonth" style="flex: 2; padding: 10px; border: 1px solid #ddd; border-radius: 6px;">
+                        <option value="1">فروردین</option>
+                        <option value="2">اردیبهشت</option>
+                        <option value="3">خرداد</option>
+                        <option value="4">تیر</option>
+                        <option value="5">مرداد</option>
+                        <option value="6">شهریور</option>
+                        <option value="7">مهر</option>
+                        <option value="8">آبان</option>
+                        <option value="9">آذر</option>
+                        <option value="10">دی</option>
+                        <option value="11">بهمن</option>
+                        <option value="12">اسفند</option>
+                    </select>
+                </div>
+            </div>
+            
+            
+            <div style="margin-bottom: 20px;">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #1e293b; font-weight: bold;">
+                    <input type="checkbox" id="newEventIsCustomOrg" onchange="document.getElementById('newEventOrgContainer').style.display = this.checked ? 'block' : 'none';" style="transform: scale(1.2);">
+                    مناسبت اختصاصی سازمانی
+                </label>
+                <div id="newEventOrgContainer" style="display: none; margin-top: 10px;">
+                    <select id="newEventOrg" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box;">
+                        <option value="">-- انتخاب سازمان --</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 10px;">
+                <button class="btn-primary" style="flex: 1; background: #10b981;" onclick="submitNewEvent()">ذخیره مناسبت</button>
+                <button class="btn-outline" style="flex: 1; border: none; background: #f1f5f9;" onclick="closeAddEventModal()">انصراف</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="confirmModal">
+        <div class="modal-box">
+            <h2 style="color: #ef4444; margin-bottom: 15px;">⚠️ آیا مطمئن هستید؟</h2>
+            <p style="color: var(--text-gray); margin-bottom: 25px; line-height: 1.6;">پس از تایید، این مناسبت‌ها مستقیماً به عنوان <strong>کارت‌های خام</strong> وارد دپوی تولید استودیو می‌شوند.</p>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn-primary" id="finalBtn" style="flex: 1; background: #10b981;" onclick="finalSubmit()">بله، تایید می‌کنم</button>
+                <button class="btn-outline" style="flex: 1; border: none; background: #f1f5f9;" onclick="closeConfirmModal()">انصراف</button>
+            </div>
+        </div>
+    </div>
+
+    
+    <div class="modal-overlay" id="excelGuideModal" style="display: none;">
+        <div class="modal-box" style="max-width: 600px; text-align: right;">
+            <h2 style="color: var(--primary-color); margin-bottom: 15px;">💡 راهنمای آپلود گروهی اکسل</h2>
+            <p style="color: var(--text-gray); margin-bottom: 15px; line-height: 1.8;">
+                برای آپلود گروهی مناسبت‌ها، لطفا یک فایل اکسل با فرمت دقیق زیر آماده کنید. ردیف اول فایل (Header) نادیده گرفته می‌شود.
+            </p>
+            <div class="table-responsive"><table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; text-align: center; font-size: 0.9rem;">
+                <thead>
+                    <tr style="background: #f1f5f9;">
+                        <th style="padding: 10px; border: 1px solid #ddd;">ستون ۱</th>
+                        <th style="padding: 10px; border: 1px solid #ddd;">ستون ۲</th>
+                        <th style="padding: 10px; border: 1px solid #ddd;">ستون ۳</th>
+                        <th style="padding: 10px; border: 1px solid #ddd;">ستون ۴</th>
+                        <th style="padding: 10px; border: 1px solid #ddd;">ستون ۵</th>
+                        <th style="padding: 10px; border: 1px solid #ddd;">ستون ۶</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 10px; border: 1px solid #ddd;">عنوان مناسبت</td>
+                        <td style="padding: 10px; border: 1px solid #ddd;">نوع تقویم<br><small>(شمسی/قمری/میلادی)</small></td>
+                        <td style="padding: 10px; border: 1px solid #ddd;">روز<br><small>(عدد)</small></td>
+                        <td style="padding: 10px; border: 1px solid #ddd;">ماه<br><small>(عدد)</small></td>
+                        <td style="padding: 10px; border: 1px solid #ddd;">اختصاصی<br><small>(۰ یا ۱)</small></td>
+                        <td style="padding: 10px; border: 1px solid #ddd;">نام سازمان<br><small>(در غیر اینصورت ۰)</small></td>
+                    </tr>
+                </tbody>
+            </table></div>
+            <div style="background: #eff6ff; padding: 15px; border-radius: 8px; margin-bottom: 20px; font-size: 0.9rem; line-height: 1.6; color: #1e40af;">
+                <strong>مثال:</strong><br>
+                روز پزشک | شمسی | 1 | 6 | 0 | 0<br>
+                سالگرد تاسیس ونوس | میلادی | 15 | 8 | 1 | کلینیک زیبایی ونوس
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn-primary" style="background: #10b981; flex: 1;" onclick="document.getElementById('excelUpload').click(); document.getElementById('excelGuideModal').style.display='none'">📥 متوجه شدم، آپلود اکسل</button>
+                <button class="btn-outline" style="background: #f1f5f9; border: none; flex: 1;" onclick="document.getElementById('excelGuideModal').style.display='none'">بستن</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/assets/js/app.js"></script>
+    <script>
+        const monthNames = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+        const dayNames = ["یک‌شنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه", "شنبه"];
+        
+        let currentDate = new Date();
+        let currentJalali = jalaali.toJalaali(currentDate);
+        let currentYear = currentJalali.jy;
+        let currentMonth = currentJalali.jm;
+        
+        window.monthlyData = {};
+        
+        let currentViewMode = window.innerWidth <= 768 ? 'list' : 'grid';
+
+        function toPersianDigits(str) {
+            const persianNumbers = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+            if(!str && str !== 0) return '';
+            return str.toString().replace(/[0-9]/g, function (w) {
+                return persianNumbers[+w];
+            });
+        }
+
+        async function loadOrganizations() {
+            try {
+                const res = await fetch('/api/get_orgs.php', { cache: 'no-store' });
+                const data = await res.json();
+                if(data.status === 'success') {
+                    const sel = document.getElementById('orgSelector');
+                    const newEventOrgSel = document.getElementById('newEventOrg');
+                    const viewOrgSel = document.getElementById('viewOrgSelector');
+                    data.data.forEach(org => {
+                        sel.innerHTML += `<option value="${org.id}">${org.org_name}</option>`;
+                        if(newEventOrgSel) newEventOrgSel.innerHTML += `<option value="${org.id}">${org.org_name}</option>`;
+                        if(viewOrgSel) viewOrgSel.innerHTML += `<option value="${org.id}">${org.org_name}</option>`;
+                    });
+                }
+            } catch(e) {}
+        }
+        
+        function applyViewMode() {
+            const btn = document.getElementById('viewToggleBtn');
+            const grid = document.getElementById('calendar-grid');
+            const list = document.getElementById('list-view-container');
+            if(!btn || !grid || !list) return;
+            if (currentViewMode === 'list') {
+                btn.innerText = '🗓 نمایش تقویم';
+                grid.style.display = 'none';
+                list.style.display = 'block';
+            } else {
+                btn.innerText = '📋 نمایش فهرستی';
+                grid.style.display = 'grid';
+                list.style.display = 'none';
+            }
+        }
+        
+        function toggleViewMode() {
+            currentViewMode = currentViewMode === 'grid' ? 'list' : 'grid';
+            applyViewMode();
+            renderCalendar();
+        }
+
+        async function renderCalendar() {
+            document.getElementById('current-month-label').innerText = monthNames[currentMonth - 1] + " " + toPersianDigits(currentYear);
+            document.getElementById('newEventMonth').value = currentMonth;
+            
+            const grid = document.getElementById('calendar-grid');
+            const cells = grid.querySelectorAll('.calendar-cell');
+            cells.forEach(cell => cell.remove());
+
+            let daysInMonth = 31;
+            if (currentMonth > 6 && currentMonth < 12) daysInMonth = 30;
+            if (currentMonth === 12) {
+                daysInMonth = jalaali.isLeapJalaaliYear(currentYear) ? 30 : 29;
+            }
+
+            let firstDayGregorian = jalaali.toGregorian(currentYear, currentMonth, 1);
+            let firstDayDateObj = new Date(firstDayGregorian.gy, firstDayGregorian.gm - 1, firstDayGregorian.gd);
+            let firstDayOfWeek = (firstDayDateObj.getDay() + 1) % 7; 
+
+            window.monthlyData = {};
+            
+            try {
+                const response = await fetch(`/api/get_smart_events_monthly.php?year=${currentYear}&month=${currentMonth}&org_id=${document.getElementById('viewOrgSelector').value}`, { cache: 'no-store' });
+                const data = await response.json();
+                if(data.status === 'success') {
+                    data.data.forEach(item => {
+                        let day = parseInt(item.publish_day); 
+                        if(!window.monthlyData[day]) window.monthlyData[day] = [];
+                        window.monthlyData[day].push(item);
+                    });
+                }
+            } catch (e) { console.error(e); }
+
+            let newCellsHtml = '';
+            for (let i = 0; i < firstDayOfWeek; i++) {
+                newCellsHtml += `<div class="calendar-cell empty-cell"></div>`;
+            }
+
+            let todayJalali = jalaali.toJalaali(new Date());
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                let isToday = (d === todayJalali.jd && currentMonth === todayJalali.jm && currentYear === todayJalali.jy) ? 'today' : '';
+                let cellHtml = `<div class="calendar-cell ${isToday}" style="cursor: pointer;" onclick="openDayDetail(${d})">
+                                    <div class="day-number">${toPersianDigits(d)}</div>`;
+                
+                if(window.monthlyData[d]) {
+                    window.monthlyData[d].forEach(ev => {
+                        let badgeColor, borderColor;
+                        if(ev.calendar_type === 'shamsi') { badgeColor = '#d1fae5'; borderColor = '#34d399'; }
+                        else if(ev.calendar_type === 'ghamari') { badgeColor = '#fef3c7'; borderColor = '#fbbf24'; }
+                        else if(ev.calendar_type === 'miladi') { badgeColor = '#dbeafe'; borderColor = '#60a5fa'; }
+                        else { badgeColor = '#f3e8ff'; borderColor = '#c084fc'; }
+                        
+                        cellHtml += `
+                            <div class="event-badge" style="background: ${badgeColor}; border-color: ${borderColor}; padding: 6px 8px; font-weight: bold; font-size: 0.8rem; border: 1px solid;">
+                                ${ev.title}
+                            </div>
+                        `;
+                    });
+                }
+                
+                cellHtml += '</div>';
+                newCellsHtml += cellHtml;
+            }
+            grid.insertAdjacentHTML('beforeend', newCellsHtml);
+            
+            renderListView();
+            
+            // Clear link container
+            document.getElementById('linkContainer').style.display = 'none';
+        }
+        
+        function renderListView() {
+            const tbody = document.getElementById('list-view-body');
+            tbody.innerHTML = '';
+            
+            let hasItems = false;
+            
+            Object.keys(window.monthlyData).sort((a,b)=>a-b).forEach(day => {
+                window.monthlyData[day].forEach(ev => {
+                    hasItems = true;
+                    let badgeText = 'ملی';
+                    if(ev.calendar_type === 'shamsi') badgeText = 'ملی (شمسی)';
+                    else if(ev.calendar_type === 'ghamari') badgeText = 'مذهبی (قمری)';
+                    else if(ev.calendar_type === 'miladi') badgeText = 'جهانی (میلادی)';
+                    else badgeText = 'اختصاصی';
+
+                    const rowHtml = `
+                        <tr style="border-bottom: 1px solid #f1f5f9; transition: 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
+                            <td style="padding: 12px 10px; font-weight:bold; color:var(--primary-color);">${toPersianDigits(day)} ${monthNames[currentMonth-1]}</td>
+                            <td style="padding: 12px 10px; font-weight:bold; color:#1e293b;">${ev.title}</td>
+                            <td style="padding: 12px 10px;">
+                                <span style="background:#f1f5f9; color:#475569; padding:4px 8px; border-radius:6px; font-size:0.8rem;">${badgeText}</span>
+                            </td>
+                        </tr>
+                    `;
+                    tbody.innerHTML += rowHtml;
+                });
+            });
+
+            if (!hasItems) {
+                tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:30px; color:#94a3b8;">رویدادی برای این ماه ثبت نشده است</td></tr>';
+            }
+        }
+
+        
+        async function uploadExcelFile(input) {
+            if (!input.files || input.files.length === 0) return;
+            const file = input.files[0];
+            const formData = new FormData();
+            formData.append('excelFile', file);
+            
+            try {
+                alert('در حال آپلود و پردازش فایل اکسل...');
+                
+                const res = await fetch('/api/upload_smart_events.php', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                
+                if (data.status === 'success') {
+                    alert(data.message);
+                    window.location.reload();
+                } else {
+                    alert(data.message || 'خطا در آپلود فایل');
+                }
+            } catch (e) {
+                alert('خطا در ارتباط با سرور.');
+            } finally {
+                input.value = '';
+            }
+        }
+        
+        function changeMonth(step) {
+            currentMonth += step;
+            if (currentMonth > 12) {
+                currentMonth = 1;
+                currentYear++;
+            } else if (currentMonth < 1) {
+                currentMonth = 12;
+                currentYear--;
+            }
+            renderCalendar();
+        }
+
+        function goToToday() {
+            let today = jalaali.toJalaali(new Date());
+            currentYear = today.jy;
+            currentMonth = today.jm;
+            renderCalendar();
+        }
+        
+        function openAddEventModal() {
+            document.getElementById('addEventModalTitle').innerText = 'افزودن مناسبت جدید';
+            document.getElementById('editEventId').value = '';
+            document.getElementById('newEventTitle').value = '';
+            document.getElementById('newEventIsCustomOrg').checked = false;
+            document.getElementById('newEventOrgContainer').style.display = 'none';
+            document.getElementById('newEventOrg').value = '';
+            document.getElementById('addEventModal').style.display = 'flex';
+        }
+        
+        function editEvent(evStr) {
+            const ev = JSON.parse(decodeURIComponent(evStr));
+            closeDayDetailModal();
+            document.getElementById('addEventModalTitle').innerText = 'ویرایش مناسبت';
+            document.getElementById('editEventId').value = ev.id;
+            document.getElementById('newEventTitle').value = ev.title;
+            document.getElementById('newEventType').value = ev.calendar_type;
+            
+            document.getElementById('newEventType').dispatchEvent(new Event('change'));
+            
+            setTimeout(() => {
+                document.getElementById('newEventMonth').value = ev.shamsi_month || currentMonth;
+                document.getElementById('newEventDay').value = ev.publish_day;
+            }, 50);
+            
+            if (ev.org_id) {
+                document.getElementById('newEventIsCustomOrg').checked = true;
+                document.getElementById('newEventOrgContainer').style.display = 'block';
+                document.getElementById('newEventOrg').value = ev.org_id;
+            } else {
+                document.getElementById('newEventIsCustomOrg').checked = false;
+                document.getElementById('newEventOrgContainer').style.display = 'none';
+                document.getElementById('newEventOrg').value = '';
+            }
+            
+            document.getElementById('addEventModal').style.display = 'flex';
+        }
+        
+        function closeAddEventModal() {
+            document.getElementById('addEventModal').style.display = 'none';
+        }
+
+        async function submitNewEvent() {
+            const title = document.getElementById('newEventTitle').value;
+            const type = document.getElementById('newEventType').value;
+         const isCustomOrg = document.getElementById('newEventIsCustomOrg').checked;
+         const orgId = isCustomOrg ? document.getElementById('newEventOrg').value : null;
+            const day = document.getElementById('newEventDay').value;
+            const month = document.getElementById('newEventMonth').value;
+            
+            if (!title || !day || !month) {
+                alert('لطفاً همه فیلدها را پر کنید.');
+                return;
+            }
+            
+            try {
+                const res = await fetch('/api/manage_smart_events.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: document.getElementById('editEventId').value ? 'edit' : 'add', id: document.getElementById('editEventId').value, title, calendar_type: type, shamsi_day: day, shamsi_month: month, org_id: orgId })
+                });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    closeAddEventModal();
+                    document.getElementById('newEventTitle').value = '';
+                    renderCalendar();
+                } else {
+                    alert('خطا در ذخیره.');
+                }
+            } catch(e) {
+                alert('خطا در ارتباط با سرور.');
+            }
+        }
+
+        function generateClientLink() {
+            const orgId = document.getElementById('orgSelector').value;
+            if (!orgId) {
+                alert('لطفاً کارفرمای هدف را انتخاب کنید.');
+                return;
+            }
+            const baseUrl = window.location.origin;
+            const link = `${baseUrl}/client-events.php?year=${currentYear}&month=${currentMonth}&org_id=${orgId}`;
+            
+            document.getElementById('clientLinkInput').value = link;
+            document.getElementById('clientLinkAnchor').href = link;
+            document.getElementById('linkContainer').style.display = 'block';
+        }
+
+        function copyClientLink() {
+            const copyText = document.getElementById("clientLinkInput");
+            copyText.select();
+            copyText.setSelectionRange(0, 99999);
+            document.execCommand("copy");
+            alert("لینک در کلیپ‌بورد کپی شد.");
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            applyViewMode();
+            loadOrganizations();
+            renderCalendar();
+        });
+    
+        document.addEventListener("DOMContentLoaded", () => {
+        const typeEl = document.getElementById('newEventType');
+        if (typeEl) {
+            typeEl.addEventListener('change', function() {
+            const type = this.value;
+            const monthSel = document.getElementById('newEventMonth');
+            
+            const shamsiMonths = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+            const miladiMonths = ["ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"];
+            const ghamariMonths = ["محرم", "صفر", "ربیع‌الاول", "ربیع‌الثانی", "جمادی‌الاول", "جمادی‌الثانی", "رجب", "شعبان", "رمضان", "شوال", "ذیقعده", "ذیحجه"];
+            
+            let targetMonths = shamsiMonths;
+            if (type === 'miladi') targetMonths = miladiMonths;
+            else if (type === 'ghamari') targetMonths = ghamariMonths;
+            
+            monthSel.innerHTML = '';
+            targetMonths.forEach((m, idx) => {
+                monthSel.innerHTML += `<option value="${idx + 1}">${m}</option>`;
+            });
+            monthSel.value = currentMonth; // Try to keep current month index
+            });
+        }
+    });
+    
+        let selectedDayForNewEvent = null;
+        function openDayDetail(day) {
+            selectedDayForNewEvent = day;
+            document.getElementById('dayDetailTitle').innerText = toPersianDigits(day) + " " + monthNames[currentMonth - 1];
+            
+            const list = document.getElementById('dayDetailList');
+            list.innerHTML = '';
+            
+            if (window.monthlyData[day] && window.monthlyData[day].length > 0) {
+                window.monthlyData[day].forEach(ev => {
+                    let badgeText = 'ملی';
+                    if(ev.calendar_type === 'shamsi') badgeText = 'ملی (شمسی)';
+                    else if(ev.calendar_type === 'ghamari') badgeText = 'مذهبی (قمری)';
+                    else if(ev.calendar_type === 'miladi') badgeText = 'جهانی (میلادی)';
+                    else badgeText = 'اختصاصی';
+                    
+                    list.innerHTML += `
+                        <div style="background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+                            <span style="font-weight: bold; color: #1e293b;">${ev.title}</span>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <span style="font-size: 0.75rem; background: #e0e7ff; color: #4338ca; padding: 3px 6px; border-radius: 4px;">${badgeText}</span>
+                                <button onclick="editEvent('${encodeURIComponent(JSON.stringify(ev)).replace(/'/g, '%27')}')" style="background: none; border: none; cursor: pointer; color: #64748b; font-size: 1.1rem;" title="ویرایش">✏️</button>
+                            </div>
+                        </div>
+                    `;
+                });
+            } else {
+                list.innerHTML = '<div style="color: #94a3b8; text-align: center; padding: 10px;">مناسبتی برای این روز ثبت نشده است.</div>';
+            }
+            
+            document.getElementById('dayDetailModal').style.display = 'flex';
+        }
+        
+        function closeDayDetailModal() {
+            document.getElementById('dayDetailModal').style.display = 'none';
+            selectedDayForNewEvent = null;
+        }
+        
+        function openAddEventFromDay() {
+            const dayToSet = selectedDayForNewEvent;
+            closeDayDetailModal();
+            openAddEventModal();
+            if (dayToSet) {
+                document.getElementById('newEventDay').value = dayToSet;
+                document.getElementById('newEventMonth').value = currentMonth;
+            }
+        }
+    </script>
+</body>
+</html>

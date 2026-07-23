@@ -1,0 +1,1117 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استودیو | تقویم محتوایی دیواری</title>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/jalaali-js/dist/jalaali.min.js"></script>
+    <style>
+        .calendar-container {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-top: 20px;
+        }
+        
+        .calendar-header-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .calendar-nav button {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .calendar-grid { 
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            width: 100%;
+            gap: 1px;
+            background-color: #e2e8f0;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .calendar-day-name {
+            background: #f8fafc;
+            text-align: center;
+            font-weight: bold;
+            padding: 15px 0;
+            color: #334155;
+            font-size: 0.95rem;
+        }
+
+        .calendar-cell {
+            background: white;
+            min-height: 120px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            transition: background 0.2s;
+            position: relative;
+            cursor: pointer;
+            overflow: hidden;
+            box-sizing: border-box;
+            width: 100%;
+            min-width: 0; /* Important for grid item overflow */
+        }
+
+        .calendar-cell:hover {
+            background: #f8fafc;
+        }
+
+        .calendar-cell.empty-cell {
+            background: #f1f5f9;
+            cursor: default;
+        }
+
+        .calendar-cell.today {
+            background: #eff6ff;
+            box-shadow: inset 0 0 0 2px var(--primary-color);
+        }
+
+        .day-number {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #64748b;
+            margin-bottom: 15px;
+            width: 100%;
+            text-align: right;
+        }
+        
+        .today .day-number {
+            color: var(--primary-color);
+        }
+
+        .content-badge {
+            background: linear-gradient(135deg, var(--primary-color), #4338ca);
+            color: white;
+            font-size: 1.2rem;
+            font-weight: bold;
+            padding: 10px;
+            min-width: 40px;
+            text-align: center;
+            border-radius: 50%;
+            box-shadow: 0 4px 6px rgba(67, 56, 202, 0.3);
+            transition: transform 0.2s;
+        }
+        
+        .calendar-cell:hover .content-badge {
+            transform: scale(1.1);
+        }
+
+        /* --- استایل‌های پاپ‌آپ (Modal) --- */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(3px);
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            animation: modalFadeIn 0.3s ease;
+        }
+
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 10px;
+        }
+
+        .modal-title {
+            font-size: 1.3rem;
+            font-weight: 900;
+            color: var(--primary-color);
+            margin: 0;
+        }
+
+        .close-modal {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #94a3b8;
+        }
+        .close-modal:hover { color: #ef4444; }
+
+        .popup-item {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .popup-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .popup-org-name {
+            font-weight: bold;
+            color: #334155;
+            font-size: 1.05rem;
+        }
+
+        .popup-content-type {
+            background: #e0e7ff;
+            color: var(--primary-color);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+
+        .popup-item-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: #64748b;
+            font-size: 0.85rem;
+            border-top: 1px dashed #cbd5e1;
+            padding-top: 8px;
+        }
+        
+        .popup-time {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: bold;
+        }
+
+        /* استایل دکمه افزودن محتوا در پاپ‌آپ خالی */
+        .btn-add-content {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(16, 185, 129, 0.2);
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 10px;
+        }
+        .btn-add-content:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(16, 185, 129, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <%- include('sidebar') %>
+    <main class="main-content">
+        <h2 style="margin-bottom: 20px;">🗓 تقویم انتشار دیواری</h2>
+        
+        <div class="calendar-container">
+            <div class="calendar-header-actions flex-responsive" style="flex-wrap: wrap; gap: 15px;">
+                <div class="calendar-nav">
+                    <button id="viewToggleBtn" onclick="toggleViewMode()" style="background: #f8fafc; border: 1px solid #cbd5e1; color: #334155;">📋 نمایش فهرستی</button>
+                </div>
+                <div class="calendar-nav">
+                    <button onclick="changeMonth(-1)">ماه قبل</button>
+                    <button onclick="goToToday()">امروز</button>
+                </div>
+                
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <h2 id="current-month-label" style="margin: 0; color: var(--primary-color); font-size: 1.8rem; font-weight: 900;">...</h2>
+                </div>
+                
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <button id="btnApplyTemplate" onclick="toggleTemplate()" style="height: 42px; padding: 0 15px; border-radius: 6px; background-color: #f59e0b; color: white; border: none; cursor: pointer; font-family: inherit; font-weight: bold; margin-left: 10px;">🌟 اعمال قالب</button>
+                    <select id="orgFilter" class="form-control" onchange="renderCalendar()" style="width: auto; min-width: 150px; height: 42px; padding: 0 10px; border-radius: 6px; font-size: 0.95rem; border: 1px solid #cbd5e1; background-color: #fff; color: #1e293b; line-height: 40px;">
+                        <option value="all">همه تیم‌ها</option>
+                    </select>
+                    <select id="typeFilter" class="form-control" onchange="renderCalendar()" style="width: auto; min-width: 150px; height: 42px; padding: 0 10px; border-radius: 6px; font-size: 0.95rem; border: 1px solid #cbd5e1; background-color: #fff; color: #1e293b; line-height: 40px;">
+                        <option value="all">همه محتواها</option>
+                    </select>
+                    <div class="calendar-nav">
+                        <button onclick="changeMonth(1)">ماه بعد</button>
+                    </div>
+                </div>
+            </div>
+
+            
+            <div id="list-view-container" style="display: none; background: white; border-radius: 12px; border: 1px solid #e2e8f0; padding: 20px; overflow-x: auto;">
+                <div class="table-responsive"><table style="width: 100%; border-collapse: collapse; text-align: right;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid #e2e8f0; color: #64748b; font-size: 0.95rem;">
+                            <th style="padding: 12px 10px;">روز</th>
+                            <th style="padding: 12px 10px;">عنوان محتوا</th>
+                            <th style="padding: 12px 10px;">کارفرما</th>
+                            <th style="padding: 12px 10px;">نوع محتوا</th>
+                            <th style="padding: 12px 10px;">وضعیت مراحل</th>
+                            <th style="padding: 12px 10px;">عملیات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="list-view-body">
+                    </tbody>
+                </table></div>
+            </div>
+<div class="table-responsive"><div class="calendar-grid" id="calendar-grid">
+                <div class="calendar-day-name">شنبه</div>
+                <div class="calendar-day-name">یک‌شنبه</div>
+                <div class="calendar-day-name">دوشنبه</div>
+                <div class="calendar-day-name">سه‌شنبه</div>
+                <div class="calendar-day-name">چهارشنبه</div>
+                <div class="calendar-day-name">پنج‌شنبه</div>
+                <div class="calendar-day-name">جمعه</div>
+            </div></div>
+        </div>
+    </main>
+
+        <!-- Apply Template Modal -->
+    <div class="modal-overlay" id="applyTemplateModal" onclick="if(event.target===this) this.style.display='none'">
+        <div class="modal-content" style="max-width: 500px;">
+            <div class="modal-header">
+                <h3 class="modal-title">🌟 اعمال قالب محتوایی</h3>
+                <button class="close-btn" onclick="document.getElementById('applyTemplateModal').style.display='none'">×</button>
+            </div>
+            <div style="padding: 20px;">
+                <label style="display:block; margin-bottom: 8px;">انتخاب سازمان:</label>
+                <select id="templateOrg" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px; margin-bottom: 15px;"></select>
+                
+                <label style="display:block; margin-bottom: 8px;">انتخاب قالب:</label>
+                <select id="templateSelect" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px; margin-bottom: 15px;"></select>
+                
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button class="btn-primary" style="flex: 1;" onclick="applyTemplatePreview()">اعمال قالب</button>
+                    <button class="btn" style="flex: 1; background: #e2e8f0; color: #475569;" onclick="document.getElementById('applyTemplateModal').style.display='none'">انصراف</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Suggestion Modal -->
+    <div class="modal-overlay" id="suggestionModal" onclick="if(event.target===this) this.style.display='none'">
+        <div class="modal-content" style="max-width: 600px;">
+            <div class="modal-header">
+                <h3 class="modal-title">تخصیص محتوا به پیشنهاد قالب</h3>
+                <button class="close-btn" onclick="document.getElementById('suggestionModal').style.display='none'">×</button>
+            </div>
+            <div style="padding: 20px;">
+                <p style="color:#64748b; margin-bottom:15px;">نوع محتوا: <strong id="sugType"></strong> | موضوع: <strong id="sugTopic"></strong></p>
+                <input type="hidden" id="currentSuggestionId">
+                
+                <label style="font-weight: bold;">انتخاب از دپو برای این سازمان:</label>
+                <div id="sugDepotList" style="max-height: 200px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: #f8fafc; margin-top: 10px; margin-bottom: 15px;">
+                </div>
+                
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button class="btn" style="flex: 1; background: #fee2e2; color: #ef4444; border: none; padding: 10px; border-radius: 6px; cursor: pointer;" onclick="dismissSuggestion()">حذف پیشنهاد</button>
+                    <button class="btn" style="flex: 1; background: #e2e8f0; color: #475569; border: none; padding: 10px; border-radius: 6px; cursor: pointer;" onclick="document.getElementById('suggestionModal').style.display='none'">بستن</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="contentModal" onclick="closeModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 class="modal-title" id="modalTitle">محتواهای تاریخ ...</h3>
+                <button class="close-modal" onclick="closeModal(true)">&times;</button>
+            </div>
+            <div id="modalBody">
+                <!-- محتواها اینجا توسط JS تزریق می‌شوند -->
+            </div>
+        </div>
+    </div>
+
+    <!-- پاپ‌آپ شناسنامه محتوا -->
+    <div class="modal-overlay" id="detailsModal">
+    <div class="modal-content" style="max-height: 85vh; overflow-y: auto; width: 600px; max-width: 95%;">
+        <div class="flex-responsive" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 20px;">
+            <h3 style="margin: 0; color: var(--text-dark);">🏷️ شناسنامه محتوا</h3>
+            <button onclick="closeDetailsModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b;">&times;</button>
+        </div>
+        
+        <div id="detailsContent" style="line-height: 1.8; color: var(--text-dark);">
+            <!-- Content will be injected here -->
+        </div>
+        
+        <div style="margin-top: 24px; text-align: left;">
+            <button onclick="closeDetailsModal()" class="btn-primary" style="padding: 10px 20px;">بستن</button>
+        </div>
+    </div>
+    </div>
+
+    <!-- پاپ‌آپ افزودن/برنامه‌ریزی محتوا -->
+    <div class="modal-overlay" id="scheduleModal" onclick="closeScheduleModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()" style="max-height: 85vh; overflow-y: auto;">
+            <div class="modal-header">
+                <h3 class="modal-title" id="scheduleModalTitle">افزودن محتوا برای تاریخ ...</h3>
+                <button class="close-modal" onclick="closeScheduleModal(true)">&times;</button>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 15px;">
+                <label style="font-weight: bold;">ساعت انتشار (اختیاری)</label>
+                <input type="time" id="newScheduleTime" style="padding: 14px; border: 1px solid #ddd; border-radius: 8px;">
+                <label style="font-weight: bold;">نام سازمان (کارفرما)</label>
+                <select id="scheduleOrg" onchange="loadOrgContents()" style="padding: 14px; border: 1px solid #ddd; border-radius: 8px;">
+                    <option value="">-- انتخاب سازمان --</option>
+                </select>
+
+                <div id="existingContentsSection" style="display: none; flex-direction: column; gap: 10px;">
+                    <label style="font-weight: bold;">انتخاب از محتواهای موجود دپو (منتشر نشده)</label>
+                    <input type="text" id="searchOrgContents" placeholder="جستجو..." onkeyup="filterOrgContents()" style="padding: 10px; border: 1px solid #ddd; border-radius: 8px;">
+                    <div id="orgContentsList" style="max-height: 150px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: #f8fafc;">
+                    </div>
+                </div>
+
+                <div id="newContentSection" style="display: none; flex-direction: column; gap: 10px; margin-top: 15px; padding-top: 15px; border-top: 1px dashed #cbd5e1;">
+                <label style="font-weight: bold; color: var(--primary-color);">ایجاد محتوای کاملاً جدید</label>
+                <input type="text" id="newScheduleTitle" placeholder="عنوان محتوای جدید" style="padding: 14px; border: 1px solid #ddd; border-radius: 8px;">
+                <select id="newScheduleType" style="padding: 14px; border: 1px solid #ddd; border-radius: 8px;">
+                </select>
+                <label style="font-weight: bold;">تعداد ایجاد (تکرار در همین روز)</label>
+                <input type="number" id="newScheduleCount" value="1" min="1" style="padding: 14px; border: 1px solid #ddd; border-radius: 8px;">
+
+                <label style="font-weight: bold; margin-top: 10px; display: block;">مدیر پروژه</label>
+                <select id="newScheduleManager" onchange="updateScheduleTeamCheckboxes()" style="padding: 14px; border: 1px solid #ddd; border-radius: 8px;">
+                    <option value="">-- انتخاب مدیر پروژه --</option>
+                </select>
+
+                <label style="font-weight: bold; margin-top: 10px; display: block;">همکاران تیم (چند انتخاب)</label>
+                <div id="newScheduleTeamCheckboxes" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0;"></div>
+
+                <label style="font-weight: bold; margin-top: 10px; display: block;">مراحل لازم تولید</label>
+                <div id="newScheduleStages" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0;"></div>
+                
+                <label style="font-weight: bold; margin-top: 10px; display: block;">تعداد اجزای محتوا (اختیاری)</label>
+                <div id="newScheduleComponentsCount" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                    <div style="display:flex; align-items:center; gap:8px;"><input type="number" min="0" placeholder="0" class="comp-count-sched" data-name="ویدئو" style="width:60px; padding:8px; border:1px solid #ddd; border-radius:6px; text-align:center;"> ویدئو</div>
+                    <div style="display:flex; align-items:center; gap:8px;"><input type="number" min="0" placeholder="0" class="comp-count-sched" data-name="پوستر گرافیکی" style="width:60px; padding:8px; border:1px solid #ddd; border-radius:6px; text-align:center;"> پوستر گرافیکی</div>
+                    <div style="display:flex; align-items:center; gap:8px;"><input type="number" min="0" placeholder="0" class="comp-count-sched" data-name="فایل صوتی" style="width:60px; padding:8px; border:1px solid #ddd; border-radius:6px; text-align:center;"> فایل صوتی</div>
+                    <div style="display:flex; align-items:center; gap:8px;"><input type="number" min="0" placeholder="0" class="comp-count-sched" data-name="متن/کپشن" style="width:60px; padding:8px; border:1px solid #ddd; border-radius:6px; text-align:center;"> متن/کپشن</div>
+                    <div style="display:flex; align-items:center; gap:8px;"><input type="number" min="0" placeholder="0" class="comp-count-sched" data-name="استوری" style="width:60px; padding:8px; border:1px solid #ddd; border-radius:6px; text-align:center;"> استوری</div>
+                </div>
+            </div>
+
+            <div style="margin-top: 20px; padding-top: 15px; border-top: 1px dashed #cbd5e1; display: flex; flex-direction: column; gap: 10px;">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: bold; color: #1e293b;">
+                    <input type="checkbox" id="isRecurring" onchange="document.getElementById('recurringOptions').style.display = this.checked ? 'grid' : 'none';"> تکرارشونده
+                </label>
+                <div id="recurringOptions" style="display: none; grid-template-columns: 1fr 1fr; gap: 10px; background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                    <div>
+                        <label style="font-size: 0.9rem; color: #64748b;">فاصله تکرار (روز):</label>
+                        <input type="number" id="recurrenceInterval" min="1" value="7" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 6px; margin-top: 4px;">
+                    </div>
+                    <div>
+                        <label style="font-size: 0.9rem; color: #64748b;">تعداد دفعات تکرار:</label>
+                        <input type="number" id="recurrenceCount" min="1" value="12" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 6px; margin-top: 4px;">
+                    </div>
+                    <div style="grid-column: 1 / -1; margin-top: 5px;">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem; color: #334155;">
+                            <input type="checkbox" id="countInStats"> شمارش هر تکرار در آمار عملکرد (اگر زده نشود، فقط نمونه اول در آمار محاسبه می‌شود اما در گزارش با برچسب تکرار ذکر می‌گردد)
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn-primary" onclick="submitSchedule()" style="margin-top: 20px;">تأیید و ذخیره</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentDate = new Date();
+        let currentJalali = jalaali.toJalaali(currentDate);
+        let currentYear = currentJalali.jy;
+        let currentMonth = currentJalali.jm;
+
+        const monthNames = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+        const dayNames = ["یک‌شنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه", "شنبه"];
+
+        window.monthlyData = {};
+
+        // تابع تبدیل اعداد انگلیسی به فارسی
+        
+
+        // Template System
+        
+        
+        function toggleTemplate() {
+            if (window.activeTemplatePreview) {
+                window.activeTemplatePreview = null;
+                document.getElementById('btnApplyTemplate').innerText = '🌟 اعمال قالب';
+                document.getElementById('btnApplyTemplate').style.backgroundColor = '#f59e0b';
+                
+                const filterEl = document.getElementById('orgFilter');
+                if (filterEl) {
+                    filterEl.value = 'all';
+                }
+                
+                renderCalendar();
+            } else {
+                openApplyTemplateModal();
+            }
+        }
+
+
+        async function openApplyTemplateModal() {
+            try {
+                const [orgRes, tplRes] = await Promise.all([
+                    fetch('/api/get_orgs.php', { cache: 'no-store' }),
+                    fetch('/api/get_content_templates.php')
+                ]);
+                const orgData = await orgRes.json();
+                const tplData = await tplRes.json();
+                
+                window.allTemplatesData = tplData;
+
+                const orgSelect = document.getElementById('templateOrg');
+                orgSelect.innerHTML = '<option value="">-- انتخاب سازمان --</option>';
+                if (orgData.data) {
+                    window.orgsData = orgData.data; // Store for preview usage
+                    orgData.data.forEach(o => {
+                        orgSelect.innerHTML += `<option value="${o.id}">${o.org_name}</option>`;
+                    });
+                }
+                
+                const tplSelect = document.getElementById('templateSelect');
+                tplSelect.innerHTML = '<option value="">-- انتخاب قالب --</option>';
+                if (tplData) {
+                    tplData.forEach(t => {
+                        tplSelect.innerHTML += `<option value="${t.id}">${t.name}</option>`;
+                    });
+                }
+                
+                document.getElementById('applyTemplateModal').style.display = 'flex';
+            } catch (e) { console.error(e); }
+        }
+
+        
+        function applyTemplatePreview() {
+            const orgId = document.getElementById('templateOrg').value;
+            const tplId = document.getElementById('templateSelect').value;
+            if (!orgId || !tplId) return alert('لطفاً سازمان و قالب را انتخاب کنید.');
+            
+            const tpl = window.allTemplatesData.find(t => t.id == tplId);
+            const org = window.orgsData.find(o => o.id == orgId);
+            
+            if (tpl && org) {
+                window.activeTemplatePreview = { org, tpl };
+                document.getElementById('btnApplyTemplate').innerText = '❌ لغو قالب';
+                document.getElementById('btnApplyTemplate').style.backgroundColor = '#ef4444';
+                document.getElementById('applyTemplateModal').style.display = 'none';
+                
+                const filterEl = document.getElementById('orgFilter');
+                if (filterEl) {
+                    filterEl.value = orgId;
+                }
+                renderCalendar();
+            }
+        }
+
+
+        async function openSuggestionModal(sugId) {
+            document.getElementById('currentSuggestionId').value = sugId;
+            let sug = null;
+            // Find suggestion in window.monthlyData
+            for (let day in window.monthlyData) {
+                const found = window.monthlyData[day].find(x => x.is_suggestion && x.id === sugId);
+                if (found) { sug = found; break; }
+            }
+            if (!sug) return;
+            
+            document.getElementById('sugType').innerText = sug.content_type;
+            document.getElementById('sugTopic').innerText = sug.topic;
+            
+            // Load depot for this org
+            try {
+                const res = await fetch(`/api/get_org_contents.php?org_id=${sug.org_id}`);
+                const result = await res.json();
+                const list = document.getElementById('sugDepotList');
+                list.innerHTML = '';
+                if (result.status === 'success') {
+                    const available = result.data.filter(c => c.status !== 'done' && !c.publish_date);
+                    if (available.length === 0) {
+                        list.innerHTML = '<div style="padding:10px; text-align:center; color:#64748b;">محتوای آزادی در دپو یافت نشد.</div>';
+                    } else {
+                        available.forEach(c => {
+                            list.innerHTML += `
+                                <div style="display:flex; justify-content:space-between; align-items:center; padding:10px; background:white; border:1px solid #e2e8f0; border-radius:6px; margin-bottom: 5px;">
+                                    <div style="flex:1;">
+                                        <div style="font-weight:bold; font-size:0.9rem;">${c.title}</div>
+                                        <div style="font-size:0.8rem; color:#64748b;">${c.content_type || 'نامشخص'}</div>
+                                    </div>
+                                    <button class="btn btn-primary" style="padding: 4px 10px; font-size: 0.8rem;" onclick="fulfillSuggestion(${sugId}, ${c.id})">تخصیص</button>
+                                </div>`;
+                        });
+                    }
+                }
+            } catch (e) { console.error(e); }
+            
+            document.getElementById('suggestionModal').style.display = 'flex';
+        }
+
+        async function dismissSuggestion() {
+            const sugId = document.getElementById('currentSuggestionId').value;
+            if (!sugId) return;
+            if (!confirm('آیا از حذف این پیشنهاد اطمینان دارید؟')) return;
+            
+            try {
+                const res = await fetch('/api/dismiss_template_suggestion.php', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ suggestion_id: sugId })
+                });
+                const result = await res.json();
+                if (result.status === 'success') {
+                    document.getElementById('suggestionModal').style.display='none';
+                    renderCalendar();
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        async function fulfillSuggestion(sugId, contentId) {
+            try {
+                const res = await fetch('/api/fulfill_template_suggestion.php', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ suggestion_id: sugId, content_id: contentId })
+                });
+                const result = await res.json();
+                if (result.status === 'success') {
+                    document.getElementById('suggestionModal').style.display = 'none';
+                    renderCalendar();
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        async function renderCalendar() {
+            // اعمال ارقام فارسی برای سال
+            document.getElementById('current-month-label').innerText = monthNames[currentMonth - 1] + " " + toPersianDigits(currentYear);
+            
+            const grid = document.getElementById('calendar-grid');
+            const cells = grid.querySelectorAll('.calendar-cell');
+            cells.forEach(cell => cell.remove());
+
+            let daysInMonth = 31;
+            if (currentMonth > 6 && currentMonth < 12) daysInMonth = 30;
+            if (currentMonth === 12) {
+                daysInMonth = jalaali.isLeapJalaaliYear(currentYear) ? 30 : 29;
+            }
+
+            let firstDayGregorian = jalaali.toGregorian(currentYear, currentMonth, 1);
+            let firstDayDateObj = new Date(firstDayGregorian.gy, firstDayGregorian.gm - 1, firstDayGregorian.gd);
+            let firstDayOfWeek = (firstDayDateObj.getDay() + 1) % 7; 
+
+            window.monthlyData = {};
+            
+            const filterEl = document.getElementById('orgFilter');
+            const filterVal = filterEl ? filterEl.value : 'all';
+            const typeFilterEl = document.getElementById('typeFilter');
+            const typeFilterVal = typeFilterEl ? typeFilterEl.value : 'all';
+            
+            try {
+                const response = await fetch(`/api/get_events.php?year=${currentYear}&month=${currentMonth}`, { cache: 'no-store' });
+                const data = await response.json();
+                if(data.status === 'success') {
+                    data.data.forEach(item => {
+                        let day = parseInt(item.publish_day); 
+                        if(!window.monthlyData[day]) window.monthlyData[day] = [];
+                        window.monthlyData[day].push(item);
+                    });
+                    if (data.suggestions) {
+                        data.suggestions.forEach(sug => {
+                            let day = parseInt(sug.day);
+                            if(!window.monthlyData[day]) window.monthlyData[day] = [];
+                            window.monthlyData[day].push({ ...sug, is_suggestion: true });
+                        });
+                    }
+                }
+            } catch (e) {
+                console.error("خطا در دریافت اطلاعات", e);
+            }
+
+            let newCellsHtml = '';
+            for (let i = 0; i < firstDayOfWeek; i++) {
+                newCellsHtml += `<div class="calendar-cell empty-cell"></div>`;
+            }
+
+
+            // Inject template previews
+            if (window.activeTemplatePreview) {
+                const tpl = window.activeTemplatePreview.tpl;
+                const org = window.activeTemplatePreview.org;
+                if (tpl.items) {
+                    let tplItems = typeof tpl.items === "string" ? JSON.parse(tpl.items) : tpl.items;
+                    if (Array.isArray(tplItems)) tplItems.forEach(item => {
+                        let day = parseInt(item.dayOffset);
+                        if(day >= 1 && day <= daysInMonth) {
+                            if(!window.monthlyData[day]) window.monthlyData[day] = [];
+                            window.monthlyData[day].push({ 
+                                is_template_preview: true,
+                                content_type: item.type,
+                                topic: item.topic,
+                                count: item.count || 1,
+                                org_color: org.color || '#4f46e5',
+                                org_logo: org.logo_url || '',
+                                org_id: org.id
+                            });
+                        }
+                    });
+                }
+            }
+
+            let todayJalali = jalaali.toJalaali(new Date());
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                let isToday = (d === todayJalali.jd && currentMonth === todayJalali.jm && currentYear === todayJalali.jy) ? 'today' : '';
+                
+                let gregorianDay = jalaali.toGregorian(currentYear, currentMonth, d);
+                let jsDate = new Date(gregorianDay.gy, gregorianDay.gm - 1, gregorianDay.gd);
+                let dayNameStr = dayNames[jsDate.getDay()];
+
+                let onclickEvent = `onclick="openDayDetails(${d}, \'${dayNameStr}\')"`;
+                
+                let hasTemplatePreview = false;
+                let previewColor = '';
+                
+                if(window.monthlyData[d]) {
+                    window.monthlyData[d].forEach(item => {
+                        if (item.is_template_preview) {
+                            hasTemplatePreview = true;
+                            previewColor = item.org_color || '#4f46e5';
+                        }
+                    });
+                }
+                
+                if (hasTemplatePreview) {
+                    cellHtml += `<div class="day-cell ${isToday ? 'today' : ''}" style="border: 2px dashed ${previewColor}; background: ${previewColor}08;" ${onclickEvent}>`;
+                } else {
+                    cellHtml += `<div class="day-cell ${isToday ? 'today' : ''}" ${onclickEvent}>`;
+                }
+                
+                cellHtml += `<div>${toPersianDigits(d)}</div>`;
+
+                let itemsHtml = '';
+                if(window.monthlyData[d]) {
+                    window.monthlyData[d].forEach(item => {
+                        if(item.is_template_preview) {
+                            let blockColor = item.org_color || '#4f46e5';
+                            let logoHtml = item.org_logo ? `<img src="${item.org_logo}" style="width:12px; height:12px; border-radius:50%; object-fit:cover; display:inline-block; vertical-align:middle; margin-left:2px;">` : '';
+                            itemsHtml += `<div style="font-size: 0.75rem; background: ${blockColor}08; border: 1px dashed ${blockColor}30; border-right: 3px dashed ${blockColor}A0; padding: 4px 6px; border-radius: 4px; color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; margin-bottom: 2px;" title="${item.content_type} (${item.topic}) - کلیک برای افزودن" onclick="event.stopPropagation(); window.openScheduleWithPreview('${item.org_id}', '${item.content_type}', '${item.topic}', ${d}, ${item.count})">${logoHtml} ${item.count > 1 ? item.count + 'x ' : ''}${item.content_type} (${item.topic})</div>`;
+                        } else if(item.is_suggestion) {
+                            let logoHtml = item.org_logo ? `<img src="${item.org_logo}" style="width:12px; height:12px; border-radius:50%; object-fit:cover; display:inline-block; vertical-align:middle; margin-left:2px;">` : '';
+                            const color = item.org_color || '#4f46e5';
+                            itemsHtml += `<div style="font-size: 0.75rem; background: ${color}08; border: 1px dashed ${color}30; border-right: 3px dashed ${color}A0; padding: 3px 5px; border-radius: 4px; color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;" title="پیشنهاد قالب: ${item.content_type} - ${item.topic}" onclick="event.stopPropagation(); openSuggestionModal(${item.id})">${logoHtml} پیشنهاد: ${item.content_type} (${item.topic})</div>`;
+                        } else {
+                            let blockColor = item.org_color || '#4f46e5';
+                            let logoHtml = item.org_logo ? `<img src="${item.org_logo}" style="width:12px; height:12px; border-radius:50%; object-fit:cover; display:inline-block; vertical-align:middle; margin-left:2px;">` : '';
+                            itemsHtml += `<div style="font-size: 0.75rem; background: ${blockColor}15; border-right: 3px solid ${blockColor}; padding: 3px 5px; border-radius: 4px; margin-bottom: 2px; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${item.content_type} (${item.topic})">${logoHtml} ${item.content_type}</div>`;
+                        }
+                    });
+                }
+                
+                cellHtml += `<div class="day-content" style="margin-top: 8px;">${itemsHtml}</div>`;
+                cellHtml += `</div>`;
+                daysHtml += cellHtml;
+            }
+            
+            calendarGrid.innerHTML = daysHtml;
+        }
+
+        window.openDayDetails = function(dayNumber, dayNameStr) {
+            document.getElementById('popupDayNumber').innerText = toPersianDigits(dayNumber) + ' ' + monthNames[currentMonth - 1];
+            
+            const listEl = document.getElementById('popupContentList');
+            const filterEl = document.getElementById('orgFilter');
+            const typeFilterEl = document.getElementById('typeFilter');
+            const filterVal = filterEl ? filterEl.value : 'all';
+            const typeFilterVal = typeFilterEl ? typeFilterEl.value : 'all';
+            
+            const rawDayData = window.monthlyData[dayNumber] || [];
+            const dayData = rawDayData.filter(item => {
+                const matchesOrg = filterVal === 'all' || item.org_id == filterVal;
+                const matchesType = typeFilterVal === 'all' || item.content_type === typeFilterVal;
+                return matchesOrg && matchesType;
+            });
+            
+            if(dayData && dayData.length > 0) {
+                let html = '';
+                dayData.forEach(item => {
+                    let orgName = item.org_name || 'بدون سازمان';
+                    let typeName = item.content_type || 'نامشخص';
+                    let time = item.publish_time || '--:--';
+                    let title = item.title || orgName;
+                    
+                    let cardHtml = '';
+                    
+                    if (item.is_template_preview) {
+                        const blockColor = item.org_color || '#4f46e5';
+                        cardHtml = `<div class="popup-item" style="cursor:pointer; background: ${blockColor}08; border: 1px dashed ${blockColor}40; transition:transform 0.2s; display: flex; flex-direction: column;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'" onclick="window.openScheduleWithPreview('${item.org_id}', '${item.content_type}', '${item.topic}', ${dayNumber}, ${item.count})">
+                            <div class="popup-item-header">
+                                <span class="popup-org-name" style="font-size: 1.1rem; color: #1e293b;">${title} <span style="font-size:0.75rem; color:#64748b; font-weight:normal;">(پیش‌نمایش قالب)</span></span>
+                            </div>
+                            <div style="margin-top: 8px; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px;">
+                                <span class="popup-content-type" style="background: #ffffff; border: 1px solid #e2e8f0; color: #64748b; display:inline-flex; align-items:center; gap:4px;">${item.org_logo ? `<img src="${item.org_logo}" style="width:16px; height:16px; border-radius:50%; object-fit:cover;">` : '🏢'} ${orgName}</span>
+                                <span class="popup-content-type">${typeName}</span>
+                                <span style="font-size: 0.75rem; color: ${blockColor}; margin-top: auto; margin-bottom: auto; background: ${blockColor}15; padding: 2px 6px; border-radius: 4px; font-weight: bold;">جهت افزودن کلیک کنید</span>
+                            </div>
+                            <div class="popup-item-footer" style="margin-top: auto;">
+                                <span>📅 ${dayNameStr} ${toPersianDigits(dayNumber)} ${monthNames[currentMonth - 1]}</span>
+                            </div>
+                        </div>`;
+                    } else if (item.is_suggestion) {
+                        const color = item.org_color || '#4f46e5';
+                        cardHtml = `<div class="popup-item" style="cursor:pointer; background: ${color}08; border: 1px dashed ${color}40; transition:transform 0.2s; display: flex; flex-direction: column;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'" onclick="openSuggestionModal(${item.id})">
+                            <div class="popup-item-header">
+                                <span class="popup-org-name" style="font-size: 1.1rem; color: #1e293b;">پیشنهاد: ${typeName} <span style="font-size:0.85rem; color:#64748b; font-weight:normal;">(${item.topic || typeName})</span></span>
+                            </div>
+                            <div style="margin-top: 8px; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px;">
+                                <span class="popup-content-type" style="background: #ffffff; border: 1px solid #e2e8f0; color: #64748b; display:inline-flex; align-items:center; gap:4px;">${item.org_logo ? `<img src="${item.org_logo}" style="width:16px; height:16px; border-radius:50%; object-fit:cover;">` : '🏢'} ${orgName}</span>
+                                <span style="font-size: 0.75rem; color: ${color}; margin-top: auto; margin-bottom: auto; background: ${color}15; padding: 2px 6px; border-radius: 4px; font-weight: bold;">جهت تخصیص کلیک کنید</span>
+                            </div>
+                            <div class="popup-item-footer" style="margin-top: auto;">
+                                <span>📅 ${dayNameStr} ${toPersianDigits(dayNumber)} ${monthNames[currentMonth - 1]}</span>
+                            </div>
+                        </div>`;
+                    } else {
+                        const blockColor = item.org_color || '#4f46e5';
+                        cardHtml = `<div class="popup-item" style="border-right: 4px solid ${blockColor}; cursor:pointer; transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'" onclick="window.openContentDetails(${item.id})">
+                            <div class="popup-item-header">
+                                <span class="popup-org-name">${title}</span>
+                                <span class="popup-time">${time}</span>
+                            </div>
+                            <div style="margin-top: 8px; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px;">
+                                <span class="popup-content-type" style="background: #f1f5f9; color: #64748b; display:inline-flex; align-items:center; gap:4px;">${item.org_logo ? `<img src="${item.org_logo}" style="width:16px; height:16px; border-radius:50%; object-fit:cover;">` : '🏢'} ${orgName}</span>
+                                <span class="popup-content-type">${typeName}</span>
+                                ${item.topic ? `<span class="popup-content-type" style="background: #f0fdf4; color: #166534;">🎯 ${item.topic}</span>` : ''}
+                            </div>
+                            <div class="popup-item-footer">
+                                <span>${item.is_published ? '✅ منتشر شده' : '⏳ در حال تدوین'}</span>
+                                ${item.project_manager ? `<span>👤 ${item.project_manager}</span>` : ''}
+                            </div>
+                        </div>`;
+                    }
+                    html += cardHtml;
+                });
+                listEl.innerHTML = html;
+            } else {
+                listEl.innerHTML = '<p style="text-align:center; color:#64748b; padding: 20px;">محتوایی در این روز یافت نشد.</p>';
+            }
+            document.getElementById('dayPopup').style.display = 'flex';
+        }
+    
+    window.openContentDetails = function(id, editMode = false) {
+    originalOpenContentDetails(id, editMode);
+    if (editMode) {
+        setTimeout(() => {
+            if (window.handleManagerChange) window.handleManagerChange();
+        }, 50);
+    }
+};
+
+                // تابعی که با زدن دکمه "اضافه کردن محتوا" فراخوانی می‌شود
+        
+        window.openScheduleWithPreview = async (org_id, content_type, topic, dayNumber, count) => {
+            await addNewContent(dayNumber);
+            setTimeout(() => {
+                const orgSelect = document.getElementById('scheduleOrg');
+                if (orgSelect) {
+                    orgSelect.value = org_id;
+                    orgSelect.dispatchEvent(new Event('change'));
+                }
+                setTimeout(() => {
+                    document.getElementById('newContentSection').style.display = 'block';
+                    document.getElementById('newScheduleTitle').value = topic;
+                    document.getElementById('newScheduleType').value = content_type;
+                    document.getElementById('newScheduleCount').value = count || 1;
+                }, 500);
+            }, 500);
+        };
+
+        let selectedDayStr = '';
+        async function addNewContent(dayNumber) {
+            // ساخت رشته تاریخ
+            const y = currentYear.toString();
+            const m = currentMonth.toString().padStart(2, '0');
+            const d = dayNumber.toString().padStart(2, '0');
+            selectedDayStr = `${y}/${m}/${d}`;
+            
+            // بستن مدال قبلی اگر باز است
+            closeModal(true);
+            
+            const modal = document.getElementById('scheduleModal');
+            document.getElementById('scheduleModalTitle').innerText = 'افزودن محتوا برای تاریخ ' + toPersianDigits(selectedDayStr);
+            
+            // ریست فرم
+            document.getElementById('scheduleOrg').innerHTML = '<option value="">-- انتخاب سازمان --</option>';
+            document.getElementById('existingContentsSection').style.display = 'none';
+            document.getElementById('orgContentsList').innerHTML = '';
+            document.getElementById('newScheduleTitle').value = '';
+            document.getElementById('newContentSection').style.display = 'none';
+            
+            try {
+                // لود سازمان‌ها
+                const orgRes = await fetch('/api/get_orgs.php', { cache: 'no-store' });
+                const orgData = await orgRes.json();
+                if (orgData.data) {
+                    const select = document.getElementById('scheduleOrg');
+                    orgData.data.forEach(o => {
+                        select.innerHTML += `<option value="${o.id}">${o.org_name}</option>`;
+                    });
+                }
+                
+                // لود همکاران
+                const colRes = await fetch('/api/get_colleagues.php');
+                const colData = await colRes.json();
+                const mgrSelect = document.getElementById('newScheduleManager');
+                const teamSelect = document.getElementById('newScheduleTeamCheckboxes');
+                mgrSelect.innerHTML = '<option value="">-- انتخاب مدیر پروژه --</option>';
+                teamSelect.innerHTML = '';
+                if (colData.users) {
+                    colData.users.forEach(u => {
+                        mgrSelect.innerHTML += `<option value="${u.full_name}">${u.full_name}</option>`;
+                        teamSelect.innerHTML += `<label style="display:flex; align-items:center; gap:6px; font-size:0.9rem; cursor:pointer;"><input type="checkbox" name="newScheduleTeam_cb" value="${u.full_name}"> ${u.full_name}</label>`;
+                    });
+                }
+
+                // لود انواع محتوا و مراحل
+                const setRes = await fetch('/api/manage_settings.php', { cache: 'no-store' });
+                const setData = await setRes.json();
+                if (setData.data) {
+                    if (setData.data.content_type) {
+                        const tSelect = document.getElementById('newScheduleType');
+                        tSelect.innerHTML = '';
+                        setData.data.content_type.forEach(t => {
+                            tSelect.innerHTML += `<option value="${t.setting_key}">${t.setting_key}</option>`;
+                        });
+                    }
+                    if (setData.data.stages) {
+                        const stagesDiv = document.getElementById('newScheduleStages');
+                        stagesDiv.innerHTML = '';
+                        setData.data.stages.forEach(s => {
+                            stagesDiv.innerHTML += `<label><input type="checkbox" value="${s.setting_key}"> ${s.setting_key}</label>`;
+                        });
+                    }
+                }
+            } catch (e) { console.error(e); }
+            
+            modal.style.display = 'flex';
+        }
+
+        function closeScheduleModal(forceClose = false, event = null) {
+            if (forceClose || (event && event.target.id === 'scheduleModal')) {
+                document.getElementById('scheduleModal').style.display = 'none';
+            }
+        }
+
+        let currentOrgContents = [];
+        let selectedContentId = null;
+
+        async function loadOrgContents() {
+            const orgId = document.getElementById('scheduleOrg').value;
+            selectedContentId = null;
+            if (!orgId) {
+                document.getElementById('existingContentsSection').style.display = 'none';
+                return;
+            }
+            try {
+                const res = await fetch(`/api/get_org_contents.php?org_id=${orgId}`);
+                const result = await res.json();
+                if (result.status === 'success') {
+                    // فیلتر محتواهای منتشر نشده (فرضا هرچه status غیر done یا بدون publish_date)
+                    currentOrgContents = result.data.filter(c => c.status !== 'done');
+                    renderOrgContents(currentOrgContents);
+                    document.getElementById('existingContentsSection').style.display = 'flex';
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        function renderOrgContents(list) {
+            const container = document.getElementById('orgContentsList');
+            container.innerHTML = '';
+            if (list.length === 0) {
+        container.innerHTML = '<div style="color: gray; font-size: 0.85rem; padding: 10px;">محتوای منتشر نشده‌ای یافت نشد.</div>';
+    }
+            list.forEach(c => {
+                container.innerHTML += `
+            <div style="padding: 10px; background: white; border: 1px solid #ddd; border-radius: 6px; cursor: pointer; transition: 0.2s;" 
+                 onclick="selectContent(this, ${c.id})" class="org-content-item">
+                <strong>${c.title}</strong>
+                <div style="font-size: 0.75rem; color: #64748b; margin-top: 5px;">وضعیت: ${c.status} | نوع: ${c.content_type}</div>
+            </div>
+        `;
+    });
+    
+    container.innerHTML += `
+        <div style="padding: 12px; background: #f1f5f9; border: 1px dashed #94a3b8; border-radius: 6px; cursor: pointer; text-align: center; font-weight: bold; color: #475569; margin-top: 10px; transition: 0.2s;" 
+             onclick="showNewContentSection()" onmouseover="this.style.background='#e2e8f0'" onmouseout="this.style.background='#f1f5f9'">
+            + تعریف محتوای جدید
+        </div>
+    `;
+}
+
+        function showNewContentSection() {
+    document.getElementById('newContentSection').style.display = 'flex';
+    document.querySelectorAll('.org-content-item').forEach(el => {
+        el.style.border = '1px solid #ddd';
+        el.style.background = 'white';
+    });
+    selectedContentId = null;
+}
+
+function selectContent(element, id) {
+    document.getElementById('newContentSection').style.display = 'none';
+            document.querySelectorAll('.org-content-item').forEach(el => {
+                el.style.border = '1px solid #ddd';
+                el.style.background = 'white';
+            });
+            element.style.border = '1px solid #4f46e5';
+            element.style.background = '#e0e7ff';
+            selectedContentId = id;
+            document.getElementById('newScheduleTitle').value = ''; // اگر از موجود انتخاب کرد، عنوان جدید را پاک کن
+        }
+
+        function filterOrgContents() {
+            const term = document.getElementById('searchOrgContents').value.toLowerCase();
+            const filtered = currentOrgContents.filter(c => c.title.toLowerCase().includes(term));
+            renderOrgContents(filtered);
+        }
+
+                        async function submitSchedule() {
+            const orgId = document.getElementById('scheduleOrg').value;
+            if (!orgId) return alert('لطفاً سازمان را انتخاب کنید.');
+            const newTitle = document.getElementById('newScheduleTitle').value.trim();
+            const publishTime = document.getElementById('newScheduleTime').value;
+
+            const isRecurring = document.getElementById('isRecurring').checked;
+            const recurrenceInterval = parseInt(document.getElementById('recurrenceInterval').value) || 7;
+            const recurrenceCount = parseInt(document.getElementById('recurrenceCount').value) || 12;
+            const countInStats = document.getElementById('countInStats').checked;
+            
+            const recurrenceData = isRecurring ? {
+                is_recurring: true,
+                recurrence_interval_days: recurrenceInterval,
+                recurrence_count: recurrenceCount,
+                count_in_stats: countInStats
+            } : {};
+
+            if (selectedContentId && !newTitle) {
+                // برنامه‌ریزی محتوای موجود
+                try {
+                    const res = await fetch('/api/schedule_content.php', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ id: selectedContentId, publish_date: selectedDayStr,
+                            publish_time: publishTime, ...recurrenceData })
+                    });
+                    const result = await res.json();
+                    if (result.status === 'success') {
+                        closeScheduleModal(true);
+                        renderCalendar(); // آپدیت تقویم
+                    } else alert('خطا: ' + result.message);
+                } catch(e) { console.error(e); alert('خطا در ارتباط با سرور'); }
+            } else if (newTitle) {
+                // ایجاد محتوای جدید
+                const type = document.getElementById('newScheduleType').value;
+                const project_manager = document.getElementById('newScheduleManager').value;
+                const assigned_colleagues = Array.from(document.querySelectorAll('input[name="newScheduleTeam_cb"]:checked')).map(cb => cb.value);
+                const stageBoxes = document.querySelectorAll('#newScheduleStages input[type="checkbox"]:checked');
+                const stages = Array.from(stageBoxes).map(cb => cb.value);
+
+                const components_count = {};
+                document.querySelectorAll('.comp-count-sched').forEach(input => {
+                    const val = parseInt(input.value);
+                    if (val > 0) components_count[input.dataset.name] = val;
+                });
+
+                try {
+                    const res = await fetch('/api/add_content.php', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({
+                            title: newTitle, 
+                            type, 
+                            org_id: orgId,
+                            publish_date: selectedDayStr,
+                            publish_time: publishTime,
+                            project_manager,
+                            assigned_colleagues,
+                            stages,
+                            components_count,
+                            ...recurrenceData
+                        })
+                    });
+                    const result = await res.json();
+                    if (result.status === 'success') {
+                        closeScheduleModal(true);
+                        renderCalendar(); // آپدیت تقویم
+                    } else alert('خطا: ' + result.message);
+                } catch(e) { console.error(e); alert('خطا در ارتباط با سرور'); }
+            } else {
+                alert('لطفاً یک محتوا از لیست انتخاب کنید یا عنوان محتوای جدید را وارد نمایید.');
+            }
+        }
+
+        async function initCalendar() {
+            try {
+                if (!window.allOrgs) {
+                    const orgRes = await fetch('/api/get_orgs.php', { cache: 'no-store' });
+                    const colRes = await fetch('/api/get_colleagues.php');
+                    const setRes = await fetch('/api/manage_settings.php', { cache: 'no-store' });
+                    window.allOrgs = (await orgRes.json()).data || [];
+                    window.allColleagues = (await colRes.json()).users || [];
+                    window.allSettings = (await setRes.json()).data || {};
+                }
+                const filter = document.getElementById('orgFilter');
+                filter.innerHTML = '<option value="all">همه تیم‌ها</option>';
+                window.allOrgs.forEach(org => {
+                    filter.innerHTML += `<option value="${org.id}">${org.org_name}</option>`;
+                });
+                
+                const tFilter = document.getElementById('typeFilter');
+                tFilter.innerHTML = '<option value="all">همه محتواها</option>';
+                if (window.allSettings && window.allSettings.content_type) {
+                    window.allSettings.content_type.forEach(t => {
+                        tFilter.innerHTML += `<option value="${t.setting_key}">${t.setting_key}</option>`;
+                    });
+                }
+            } catch(e) { console.log(e); }
+            renderCalendar();
+        }
+        document.addEventListener("DOMContentLoaded", () => { applyViewMode(); initCalendar(); });
+    </script>
+</body>
+</html>

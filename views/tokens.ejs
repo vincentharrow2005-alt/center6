@@ -1,0 +1,90 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استودیو | داشبورد سلامت توکن‌ها</title>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <style>
+        .token-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        .token-card { background: white; border: 1px solid var(--border-color); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; transition: 0.2s; }
+        .token-card:hover { box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        .token-card.status-expired { border-color: #ef4444; background: #fef2f2; }
+        .token-card.status-expired::before { content:''; display:block; height:4px; background:#ef4444; margin:-20px -20px 20px -20px; border-radius: 12px 12px 0 0; }
+        
+        .token-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid #f1f5f9; padding-bottom: 10px; }
+        .status-badge { font-size: 0.8rem; font-weight: bold; padding: 5px 12px; border-radius: 20px; }
+        .badge-active { background: #d1fae5; color: #065f46; }
+        .badge-expired { background: #fee2e2; color: #ef4444; animation: pulse 2s infinite; }
+        
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+        
+        .btn-refresh { margin-top: auto; background: #ef4444; color: white; border: none; padding: 12px; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn-refresh:hover { background: #dc2626; }
+    </style>
+</head>
+<body>
+    
+
+    <main class="main-content">
+        <div style="margin-bottom: 30px;">
+            <h2>🔗 داشبورد سلامت اتصالات (Token Health)</h2>
+            <p style="color: var(--text-gray);">نظارت زنده بر اتصال شبکه‌های اجتماعی کارفرماها جهت جلوگیری از قطعیِ انتشار خودکار.</p>
+        </div>
+
+        <div class="token-grid" id="tokenContainer">
+            <div style="text-align:center; padding: 50px; color: gray; grid-column: 1/-1;">⏳ در حال پینگ گرفتن از شبکه‌ها...</div>
+        </div>
+    </main>
+
+    <script src="/assets/js/app.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", async () => {
+            try {
+                const res = await fetch('/api/get_tokens.php');
+                const data = await res.json();
+                const container = document.getElementById('tokenContainer');
+                container.innerHTML = '';
+                
+                if(data.tokens.length === 0) {
+                    container.innerHTML = '<div style="grid-column:1/-1; text-align:center; color:gray;">هیچ اکانتی به سیستم متصل نیست.</div>';
+                    return;
+                }
+                
+                data.tokens.forEach(token => {
+                    const isExpired = token.status === 'expired';
+                    const badge = isExpired ? '<span class="status-badge badge-expired">نیازمند تمدید ❌</span>' : '<span class="status-badge badge-active">متصل و سالم ✅</span>';
+                    const cardClass = isExpired ? 'token-card status-expired' : 'token-card';
+                    
+                    // فرمت کردن تاریخ
+                    const expireDate = new Date(token.expires_at).toLocaleDateString('fa-IR');
+                    
+                    container.innerHTML += `
+                        <div class="${cardClass}">
+                            <div class="token-header">
+                                <span style="font-weight:900; font-size:1.1rem; color:var(--text-dark);">🌐 ${token.platform_name}</span>
+                                ${badge}
+                            </div>
+                            <div style="margin-bottom: 10px;">
+                                <span style="color: var(--text-gray); font-size: 0.9rem;">کارفرما:</span>
+                                <div style="font-weight: bold; margin-top: 5px;">🏢 ${token.org_name}</div>
+                            </div>
+                            <div style="margin-bottom: 25px;">
+                                <span style="color: var(--text-gray); font-size: 0.9rem;">نام کاربری (اکانت):</span>
+                                <div style="font-weight: bold; direction: ltr; text-align: right; margin-top: 5px; background:#f8fafc; padding:8px; border-radius:6px;">${token.account_username}</div>
+                            </div>
+                            ${isExpired 
+                                ? `<button class="btn-refresh" onclick="alert('انتقال به درگاه لاگینِ ${token.platform_name} جهت تایید مجدد دسترسی...')">🔄 اتصال مجدد (Re-auth)</button>` 
+                                : `<div style="text-align:center; color: var(--text-gray); font-size: 0.85rem; background:#f1f5f9; padding:8px; border-radius:6px;">انقضای توکن: ${expireDate}</div>`}
+                        </div>
+                    `;
+                });
+            } catch(e) {
+                document.getElementById('tokenContainer').innerHTML = '<div style="color:red; grid-column:1/-1; text-align:center;">خطا در برقراری ارتباط با دیتابیس</div>';
+            }
+        });
+    </script>
+</body>
+<%- include('sidebar') %>
+</html>

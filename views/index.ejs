@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استودیو | سیستم یکپارچه (ERP)</title>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <style>
+        body { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; font-family: 'Vazirmatn', Tahoma, sans-serif; }
+        .login-card { background: white; padding: 40px; border-radius: 20px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); width: 100%; max-width: 400px; }
+        .login-header { text-align: center; margin-bottom: 30px; }
+        .login-header h1 { font-weight: 900; color: #0f172a; margin-bottom: 5px; font-size: 1.8rem; }
+        .login-header p { color: #64748b; font-size: 0.9rem; margin: 0; }
+        .btn-login { width: 100%; background: #4f46e5; color: white; border: none; padding: 15px; border-radius: 10px; font-weight: bold; font-size: 1.1rem; cursor: pointer; transition: 0.3s; margin-top: 10px; }
+        .btn-login:hover { background: #4338ca; transform: translateY(-2px); }
+        .error-msg { color: #ef4444; font-size: 0.85rem; text-align: center; margin-top: 15px; font-weight: bold; min-height: 20px; }
+    </style>
+</head>
+<body>
+    <div class="login-card">
+        <div class="login-header">
+            <h1>ASVA STUDIO</h1>
+            <p>درگاه امن ورود به سیستم</p>
+        </div>
+        
+        <form onsubmit="doLogin(event)">
+            <div class="form-group">
+                <label>نام کاربری:</label>
+                <input type="text" id="username" class="form-control" required placeholder="admin" dir="ltr" style="text-align: left;">
+            </div>
+            <div class="form-group">
+                <label>رمز عبور:</label>
+                <input type="password" id="password" class="form-control" required placeholder="******" dir="ltr" style="text-align: left;">
+            </div>
+            <button type="submit" id="loginBtn" class="btn-login">ورود به پنل کاربری 🚀</button>
+            <div id="errorMsg" class="error-msg"></div>
+            <div style="margin-top: 15px; font-size: 0.8rem; color: #64748b; text-align: center; background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px dashed #cbd5e1;">
+                <strong>⚠️ توجه:</strong> در صورت بازگشت مجدد به این صفحه پس از ورود، روی آیکون فلش (↗) در گوشه بالای صفحه کلیک کنید تا برنامه در تب جدید باز شود (به دلیل مسدود بودن کوکی‌های شخص ثالث در مرورگر شما).
+            </div>
+        </form>
+    </div>
+
+    <script>
+        async function doLogin(e) {
+            e.preventDefault();
+            const btn = document.getElementById('loginBtn');
+            const err = document.getElementById('errorMsg');
+            btn.innerText = '⏳ در حال بررسی...';
+            btn.disabled = true;
+            err.innerText = '';
+
+            try {
+                const res = await fetch('/api/login.php', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'}, credentials: 'include',
+                    body: JSON.stringify({
+                        username: document.getElementById('username').value,
+                        password: document.getElementById('password').value
+                    })
+                });
+                let result;
+                const contentType = res.headers.get("content-type");
+                if (contentType && contentType.indexOf("application/json") !== -1) {
+                    result = await res.json();
+                } else {
+                    throw new Error("Server returned an invalid response (might be rebuilding).");
+                }
+                
+                if (result.status === 'success') {
+                    btn.style.background = '#10b981';
+                    btn.innerText = '✅ ورود موفق';
+                    setTimeout(() => { window.location.href = result.redirect; }, 600);
+                } else {
+                    err.innerText = '❌ ' + result.message;
+                    btn.innerText = 'ورود به پنل کاربری 🚀';
+                    btn.disabled = false;
+                }
+            } catch (error) {
+                err.innerText = '❌ خطا در ارتباط با سرور';
+                btn.innerText = 'ورود به پنل کاربری 🚀';
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

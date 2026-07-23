@@ -1,0 +1,206 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استودیو | کتابخانه دارایی‌های دیجیتال</title>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <style>
+        .media-controls {
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;
+            background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border-color);
+        }
+        .media-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px;
+        }
+        .media-card {
+            background: white; border: 1px solid var(--border-color); border-radius: 12px; padding: 20px;
+            display: flex; flex-direction: column; align-items: center; text-align: center; transition: 0.2s;
+        }
+        .media-card:hover { border-color: var(--primary-color); transform: translateY(-5px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
+        .media-icon { font-size: 3rem; margin-bottom: 15px; }
+        .media-title { font-weight: bold; color: var(--text-dark); margin-bottom: 5px; font-size: 1.1rem; }
+        .media-org { font-size: 0.85rem; color: var(--text-gray); margin-bottom: 15px; background: #f1f5f9; padding: 4px 10px; border-radius: 15px; }
+        .btn-download { width: 100%; background: #f8fafc; color: var(--primary-color); border: 1px solid var(--border-color); padding: 10px; border-radius: 8px; font-weight: bold; cursor: pointer; text-decoration: none; }
+        .btn-download:hover { background: var(--primary-color); color: white; }
+        
+        /* پاپ‌آپ */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(5px); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-box { background: white; width: 90%; max-width: 500px; padding: 30px; border-radius: 15px; }
+    </style>
+</head>
+<body>
+<%- include('sidebar') %>
+    
+
+    <main class="main-content">
+        <div style="margin-bottom: 20px;">
+            <h2>🎨 کتابخانه دارایی‌های دیجیتال (Media Library)</h2>
+            <p style="color: var(--text-gray);">دسترسی سریع تیم تولید به لوگوها، فونت‌ها و منابع پایه کارفرماها.</p>
+        </div>
+
+        <div class="media-controls flex-responsive">
+            <div style="flex: 1; max-width: 300px;">
+                <input type="text" class="form-control" id="searchInput" placeholder="🔍 جستجوی نام فایل یا برند..." onkeyup="filterMedia()">
+            </div>
+            <button class="btn-primary" onclick="openMediaModal()">+ افزودن فایل جدید</button>
+        </div>
+
+        <div class="media-grid" id="mediaContainer">
+            <div style="grid-column: 1/-1; text-align:center; padding: 50px; color: var(--text-gray);">⏳ در حال لود اطلاعات...</div>
+        </div>
+    </main>
+
+    <div class="modal-overlay" id="addMediaModal">
+        <div class="modal-box">
+            <h3 style="margin-bottom: 20px; color: var(--primary-color);">+ افزودن فایل به کتابخانه</h3>
+            <form onsubmit="saveMedia(event)">
+                <div class="form-group">
+                    <label>سازمان/برند مرتبط:</label>
+                    <select id="orgSelector" class="form-control" required>
+                        <option value="">در حال لود...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>نام و توضیح فایل:</label>
+                    <input type="text" id="assetName" class="form-control" placeholder="مثلاً: فایل لایه‌باز لوگو (AI)" required>
+                </div>
+                <div class="form-group">
+                    <label>نوع فایل:</label>
+                    <select id="assetType" class="form-control">
+                        <option value="تصویر / لوگو 🖼️">تصویر / لوگو 🖼️</option>
+                        <option value="فایل لایه‌باز / وکتور 🎨">فایل لایه‌باز / وکتور 🎨</option>
+                        <option value="فونت سازمانی 🔤">فونت سازمانی 🔤</option>
+                        <option value="سند / راهنمای برند 📄">سند / راهنمای برند 📄</option>
+                        <option value="صدا / موشن 🎵">صدا / موشن 🎵</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>لینک مستقیم / فضای ابری (درایو):</label>
+                    <input type="url" id="fileUrl" class="form-control" placeholder="https://drive.google.com/..." required>
+                </div>
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button type="submit" id="saveBtn" class="btn-primary" style="flex: 1;">💾 ذخیره در کتابخانه</button>
+                    <button type="button" class="btn-outline" style="flex: 1; border: none; background: #f1f5f9;" onclick="closeMediaModal()">انصراف</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/assets/js/app.js"></script>
+    <script>
+        // لود اولیه
+        document.addEventListener("DOMContentLoaded", async () => {
+            loadOrganizations();
+            loadMedia();
+        });
+
+        // لود کارفرماها برای لیست کشویی
+        async function loadOrganizations() {
+            try {
+                const res = await fetch('/api/get_orgs.php', { cache: 'no-store' });
+                const orgData = await res.json();
+                const orgs = orgData.data || [];
+                const select = document.getElementById('orgSelector');
+                select.innerHTML = '<option value="">-- انتخاب کنید --</option>';
+                orgs.forEach(org => {
+                    select.innerHTML += `<option value="${org.id}">${org.org_name}</option>`;
+                });
+            } catch(e) { console.error(e); }
+        }
+
+        // لود فایل‌ها در گرید
+        async function loadMedia() {
+            try {
+                const res = await fetch('/api/get_media.php');
+                const data = await res.json();
+                const container = document.getElementById('mediaContainer');
+                container.innerHTML = '';
+
+                if(data.assets.length === 0) {
+                    container.innerHTML = '<div style="grid-column: 1/-1; text-align:center; padding: 50px; color: gray;">هیچ فایلی در کتابخانه ثبت نشده است.</div>';
+                    return;
+                }
+
+                data.assets.forEach(asset => {
+                    // تعیین آیکون بر اساس نوع فایل
+                    let icon = '📁';
+                    if(asset.asset_type.includes('تصویر')) icon = '🖼️';
+                    if(asset.asset_type.includes('فونت')) icon = '🔤';
+                    if(asset.asset_type.includes('سند')) icon = '📄';
+                    if(asset.asset_type.includes('وکتور')) icon = '🎨';
+
+                    container.innerHTML += `
+                        <div class="media-card" data-title="${asset.asset_name}" data-org="${asset.org_name}">
+                            <div class="media-icon">${icon}</div>
+                            <div class="media-title">${asset.asset_name}</div>
+                            <div class="media-org">🏢 ${asset.org_name}</div>
+                            <span style="font-size: 0.8rem; color: gray; margin-bottom: 15px;">${asset.asset_type}</span>
+                            <a href="${asset.file_url}" target="_blank" class="btn-download">⬇️ دریافت فایل</a>
+                        </div>
+                    `;
+                });
+            } catch(e) {
+                document.getElementById('mediaContainer').innerHTML = '<div style="color:red; grid-column:1/-1; text-align:center;">خطا در ارتباط با دیتابیس</div>';
+            }
+        }
+
+        // جستجوی زنده (فیلتر)
+        function filterMedia() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            const cards = document.querySelectorAll('.media-card');
+            cards.forEach(card => {
+                const title = card.getAttribute('data-title').toLowerCase();
+                const org = card.getAttribute('data-org').toLowerCase();
+                if(title.includes(query) || org.includes(query)) {
+                    card.style.display = 'flex';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+
+        // مدیریت پاپ‌آپ و فرم
+        function openMediaModal() { document.getElementById('addMediaModal').style.display = 'flex'; }
+        function closeMediaModal() { document.getElementById('addMediaModal').style.display = 'none'; }
+
+        async function saveMedia(e) {
+            e.preventDefault();
+            const btn = document.getElementById('saveBtn');
+            btn.innerText = '⏳ در حال پردازش...';
+            btn.disabled = true;
+
+            const payload = {
+                org_id: document.getElementById('orgSelector').value,
+                asset_name: document.getElementById('assetName').value,
+                asset_type: document.getElementById('assetType').value,
+                file_url: document.getElementById('fileUrl').value
+            };
+
+            try {
+                const res = await fetch('/api/save_media.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await res.json();
+                
+                if(result.status === 'success') {
+                    alert('✅ ' + result.message);
+                    closeMediaModal();
+                    document.querySelector('form').reset();
+                    loadMedia(); // لود مجدد کارت‌ها به صورت زنده
+                } else {
+                    alert('❌ خطا: ' + result.message);
+                }
+            } catch(e) {
+                alert('خطا در ارتباط با سرور');
+            } finally {
+                btn.innerText = '💾 ذخیره در کتابخانه';
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

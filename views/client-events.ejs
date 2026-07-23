@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>انتخاب مناسبت‌های تقویمی</title>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/jalaali-js/dist/jalaali.min.js"></script>
+    <style>
+        body { background-color: #f8fafc; padding: 20px; font-family: Tahoma, Arial, sans-serif; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .event-row { display: flex; justify-content: space-between; align-items: center; padding: 15px; border-bottom: 1px solid #f1f5f9; transition: 0.2s; }
+        .event-row:hover { background-color: #f8fafc; }
+        .event-date { font-weight: bold; color: var(--primary-color); min-width: 100px; }
+        .event-title { flex-grow: 1; font-weight: bold; color: #1e293b; }
+        .event-badge { font-size: 0.8rem; padding: 4px 8px; border-radius: 6px; }
+        .btn-submit { background: #10b981; color: white; border: none; padding: 15px 30px; border-radius: 8px; font-size: 1.1rem; font-weight: bold; cursor: pointer; width: 100%; margin-top: 30px; transition: 0.2s; }
+        .btn-submit:hover { background: #059669; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div style="text-align: center; margin-bottom: 30px;">
+            <% if (typeof org !== 'undefined' && org) { %>
+                <div style="margin-bottom: 15px;">
+                    <% if (org.logo_url) { %>
+                        <img src="<%= org.logo_url %>" alt="<%= org.org_name %>" style="width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 3px solid <%= org.color || '#4f46e5' %>; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
+                    <% } else { %>
+                        <div style="width: 80px; height: 80px; border-radius: 50%; background: <%= org.color || '#4f46e5' %>; color: white; display: inline-flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: bold; box-shadow: 0 4px 10px rgba(0,0,0,0.1);"><%= org.org_name.substring(0, 1) %></div>
+                    <% } %>
+                </div>
+                <h2 style="color: #1e293b; margin-bottom: 5px;"><%= org.org_name %></h2>
+                <div style="display: inline-block; padding: 5px 15px; background: #f1f5f9; border-radius: 20px; color: #475569; font-size: 0.95rem; margin-bottom: 20px; border: 1px solid #e2e8f0;">
+                    تقویم محتوایی: <span id="monthNameLabel" style="font-weight: bold; color: <%= org.color || '#4f46e5' %>;"></span> <span id="yearLabel" style="font-weight: bold; color: <%= org.color || '#4f46e5' %>;"></span>
+                </div>
+            <% } else { %>
+                <h1 style="color: var(--primary-color); margin-bottom: 10px;">انتخاب مناسبت‌های تقویمی</h1>
+                <div style="display: inline-block; padding: 5px 15px; background: #f1f5f9; border-radius: 20px; color: #475569; font-size: 0.9rem; margin-bottom: 20px; border: 1px solid #e2e8f0;">
+                    تقویم محتوایی: <span id="monthNameLabel" style="font-weight: bold; color: var(--primary-color);"></span> <span id="yearLabel" style="font-weight: bold; color: var(--primary-color);"></span>
+                </div>
+            <% } %>
+            <p style="color: #64748b; font-size: 1.05rem; line-height: 1.6;">لطفاً مناسبت‌هایی که مایلید برای آن‌ها تولید محتوا انجام شود را انتخاب نمایید.</p>
+        </div>
+
+        <div id="eventsList" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+            <div style="padding: 30px; text-align: center; color: #94a3b8;">در حال بارگذاری...</div>
+        </div>
+        
+        <div id="finalMessage" style="display: none; padding: 20px; background: #d1fae5; color: #065f46; text-align: center; border-radius: 8px; margin-top: 30px; font-weight: bold; border: 1px solid #34d399;">
+            انتخاب‌های شما نهایی شده و به استودیو ارسال گردیده است. (غیرقابل ویرایش)
+        </div>
+
+        <div id="submitContainer">
+            <button class="btn-submit" onclick="showConfirmation()">تایید و ارسال به استودیو</button>
+        </div>
+        
+        <div id="confirmationContainer" style="display: none; background: #fffbeb; padding: 20px; border-radius: 8px; border: 1px solid #fde68a; margin-top: 20px; text-align: center;">
+            <p style="color: #92400e; font-weight: bold; margin-bottom: 15px;">آیا از انتخاب خود اطمینان دارید؟ در صورت تایید نهایی این فرآیند قابل اصلاح نیست.</p>
+            <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                <button style="background: #10b981; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold;" onclick="submitSelection(false)">تایید</button>
+                <button style="background: #3b82f6; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold;" onclick="submitSelection(true)">ذخیره موقت</button>
+                <button style="background: #ef4444; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold;" onclick="hideConfirmation()">انصراف</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const monthNames = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+        const urlParams = new URLSearchParams(window.location.search);
+        const year = urlParams.get('year') || jalaali.toJalaali(new Date()).jy;
+        const month = urlParams.get('month') || jalaali.toJalaali(new Date()).jm;
+        const org_id = urlParams.get('org_id');
+
+        document.getElementById('monthNameLabel').innerText = monthNames[month - 1];
+        document.getElementById('yearLabel').innerText = toPersianDigits(year);
+
+        function toPersianDigits(str) {
+            const persianNumbers = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+            if(!str && str !== 0) return '';
+            return str.toString().replace(/[0-9]/g, function (w) {
+                return persianNumbers[+w];
+            });
+        }
+
+        async function loadEvents() {
+            try {
+                const res = await fetch(`/api/get_smart_events_monthly.php?year=${year}&month=${month}&org_id=${org_id}&for_client=1`, { cache: 'no-store' });
+                const data = await res.json();
+                const list = document.getElementById('eventsList');
+                list.innerHTML = '';
+                
+                if (data.status === 'success' && data.data.length > 0) {
+                    data.data.sort((a,b) => a.publish_day - b.publish_day).forEach(ev => {
+                        let badgeText = 'ملی';
+                        let badgeBg = '#f1f5f9';
+                        let badgeColor = '#475569';
+                        
+                        if(ev.calendar_type === 'shamsi') { badgeText = 'ملی (شمسی)'; badgeBg = '#d1fae5'; badgeColor = '#065f46'; }
+                        else if(ev.calendar_type === 'ghamari') { badgeText = 'مذهبی (قمری)'; badgeBg = '#fef3c7'; badgeColor = '#92400e'; }
+                        else if(ev.calendar_type === 'miladi') { badgeText = 'جهانی (میلادی)'; badgeBg = '#dbeafe'; badgeColor = '#1e40af'; }
+                        else { badgeText = 'اختصاصی'; }
+                        
+                        const isChecked = data.client_selection && data.client_selection.includes(ev.title) ? 'checked' : '';
+                        const isDisabled = data.is_final ? 'disabled' : '';
+                        
+                        list.innerHTML += `
+                            <label class="event-row" style="cursor: ${data.is_final ? 'not-allowed' : 'pointer'}; opacity: ${data.is_final && !isChecked ? '0.6' : '1'};">
+                                <div style="display: flex; align-items: center; gap: 15px; flex-grow: 1;">
+                                    <input type="checkbox" value="${ev.title}" data-day="${ev.publish_day}" style="transform: scale(1.3); margin: 0;" ${isChecked} ${isDisabled}>
+                                    <div class="event-date">${toPersianDigits(ev.publish_day)} ${monthNames[month-1]}</div>
+                                    <div class="event-title">${ev.title}</div>
+                                </div>
+                                <span class="event-badge" style="background: ${badgeBg}; color: ${badgeColor};">${badgeText}</span>
+                            </label>
+                        `;
+                    });
+                    
+                    if (data.is_final) {
+                        document.getElementById('submitContainer').style.display = 'none';
+                        document.getElementById('finalMessage').style.display = 'block';
+                    }
+                } else {
+                    list.innerHTML = '<div style="padding: 30px; text-align: center; color: #94a3b8;">مناسبتی برای این ماه یافت نشد.</div>';
+                    document.getElementById('submitContainer').style.display = 'none';
+                }
+            } catch (e) {
+                document.getElementById('eventsList').innerHTML = '<div style="padding: 30px; text-align: center; color: red;">خطا در بارگذاری اطلاعات.</div>';
+            }
+        }
+        
+        function showConfirmation() {
+            const checkboxes = document.querySelectorAll('input[type="checkbox"]:checked');
+            if (checkboxes.length === 0) {
+                alert('لطفاً حداقل یک مناسبت را انتخاب کنید.');
+                return;
+            }
+            document.getElementById('submitContainer').style.display = 'none';
+            document.getElementById('confirmationContainer').style.display = 'block';
+        }
+        
+        function hideConfirmation() {
+            document.getElementById('submitContainer').style.display = 'block';
+            document.getElementById('confirmationContainer').style.display = 'none';
+        }
+
+        async function submitSelection(isDraft) {
+            if (!org_id) {
+                alert('شناسه کارفرما نامعتبر است (ارسال از طریق لینک نامعتبر).');
+                return;
+            }
+            
+            const checkboxes = document.querySelectorAll('input[type="checkbox"]:checked');
+            const selectedEvents = Array.from(checkboxes).map(cb => ({ title: cb.value, publish_day: cb.getAttribute('data-day') }));
+            
+            try {
+                const res = await fetch('/api/add_client_events.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        year: parseInt(year),
+                        month: parseInt(month),
+                        org_id: org_id,
+                        events: selectedEvents,
+                        is_draft: isDraft
+                    })
+                });
+                
+                const data = await res.json();
+                if (data.status === 'success') {
+                    if (isDraft) {
+                        alert('انتخاب‌های شما با موفقیت به صورت موقت ذخیره شد.');
+                    } else {
+                        alert('انتخاب‌های شما نهایی شد و به استودیو ارسال گردید.');
+                    }
+                    window.location.reload();
+                } else {
+                    alert(data.message || 'خطا در ثبت اطلاعات.');
+                }
+            } catch(e) {
+                alert('خطای اتصال به سرور.');
+            }
+        }
+
+        loadEvents();
+    </script>
+</body>
+</html>

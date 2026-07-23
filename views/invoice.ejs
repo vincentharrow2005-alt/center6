@@ -1,0 +1,216 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استودیو | سیستم صدور فاکتور</title>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <style>
+        .invoice-controls {
+            background: var(--card-bg); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color);
+            display: flex; gap: 15px; align-items: flex-end; margin-bottom: 30px;
+        }
+        
+        /* استایل اختصاصی برگه فاکتور که قابلیت چاپ دارد */
+        .invoice-paper {
+            background: white; padding: 40px; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            max-width: 900px; margin: 0 auto; border-top: 10px solid var(--primary-color);
+            display: none; /* تا زمانی که فاکتور تولید نشده مخفی است */
+        }
+        
+        .invoice-header { display: flex; justify-content: space-between; border-bottom: 2px solid #f1f5f9; padding-bottom: 20px; margin-bottom: 20px; }
+        .invoice-details p { margin-bottom: 5px; color: var(--text-gray); }
+        .invoice-details strong { color: var(--text-dark); }
+        
+        .invoice-table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+        .invoice-table th { background: #f8fafc; color: var(--text-dark); padding: 12px; border: 1px solid var(--border-color); text-align: right; }
+        .invoice-table td { padding: 12px; border: 1px solid var(--border-color); color: var(--text-dark); }
+        
+        .invoice-total { text-align: left; font-size: 1.2rem; font-weight: bold; background: #f8fafc; padding: 20px; border-radius: 8px; border: 1px solid var(--border-color); }
+        .total-number { font-size: 1.8rem; color: var(--primary-color); margin-right: 10px; }
+
+        /* مخفی کردن سایدبار و دکمه‌ها هنگام چاپ (Ctrl+P) */
+        @media print {
+            .sidebar, .top-header, .invoice-controls, button { display: none !important; }
+            .main-content { padding: 0 !important; margin: 0 !important; }
+            .invoice-paper { box-shadow: none; border: none; border-top: 5px solid var(--primary-color); }
+            body { background: white; }
+        }
+    </style>
+</head>
+<body>
+<%- include('sidebar') %>
+    
+
+    <main class="main-content">
+        <div class="top-header" style="margin-bottom: 20px;">
+            <h2>🧾 سیستم خودکار صدور فاکتور (Auto-Invoicing)</h2>
+            <p style="color: var(--text-gray);">محاسبه هزینه‌ها بر اساس تعهدات ثبت شده در قرارداد کارفرما.</p>
+        </div>
+
+        <div class="invoice-controls">
+            <div style="flex: 1;">
+                <label style="font-weight: bold; display: block; margin-bottom: 8px;">انتخاب کارفرما (برند):</label>
+                <select id="orgSelector" class="form-control">
+                    <option value="">در حال لود کارفرماها...</option>
+                </select>
+            </div>
+            <button class="btn-primary" onclick="generateInvoice()" style="height: 45px;">⚙️ تولید فاکتور سیستم</button>
+            <button class="btn-outline" onclick="window.print()" style="height: 45px; background: white; display: none;" id="printBtn">🖨️ چاپ فاکتور (PDF)</button>
+        </div>
+
+        <div class="invoice-paper" id="invoicePaper">
+            <div class="invoice-header">
+                <div>
+                    <h1 style="color: var(--primary-color); margin-bottom: 5px;" id="studioName">نام استودیو</h1>
+                    <p style="color: var(--text-gray);">فاکتور رسمی خدمات تولید محتوا</p>
+                </div>
+                <div class="invoice-details" style="text-align: left;">
+                    <p>شماره فاکتور: <strong id="invNumber">---</strong></p>
+                    <p>تاریخ صدور: <strong id="invDate">---</strong></p>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; margin-bottom: 30px; background: #f8fafc; padding: 20px; border-radius: 8px;">
+                <div class="invoice-details">
+                    <p style="font-size: 1.1rem; color: var(--primary-color); font-weight: bold; margin-bottom: 10px;">صورت‌حساب به (کارفرما):</p>
+                    <p>نام سازمان: <strong id="invOrgName">---</strong></p>
+                    <p>حوزه فعالیت: <strong id="invOrgIndustry">---</strong></p>
+                    <p>شخص رابط: <strong id="invRepName">---</strong></p>
+                    <p>شماره تماس: <strong id="invRepPhone">---</strong></p>
+                </div>
+            </div>
+
+            <div class="table-responsive"><table class="invoice-table">
+                <thead>
+                    <tr>
+                        <th>ردیف</th>
+                        <th>شرح خدمات (نوع محتوا)</th>
+                        <th>پلتفرم انتشار</th>
+                        <th>تعداد</th>
+                        <th>قیمت واحد (تومان)</th>
+                        <th>جمع کل (تومان)</th>
+                    </tr>
+                </thead>
+                <tbody id="invoiceItems">
+                    </tbody>
+            </table></div>
+
+            <div class="invoice-total">
+                جمع مبلغ قابل پرداخت: 
+                <span class="total-number" id="invTotal">۰</span> 
+                <span style="color: var(--text-gray); font-size: 1rem;">تومان</span>
+            </div>
+            
+            <div style="margin-top: 40px; text-align: center; color: var(--text-gray); font-size: 0.9rem; border-top: 1px dashed var(--border-color); padding-top: 20px;">
+                از اعتماد شما به استودیوی ما سپاسگزاریم. لطفاً مبلغ فوق را به شماره شبا <span id="shabaText" style="font-family: monospace; direction: ltr; display: inline-block;">---</span> واریز نمایید.
+            </div>
+        </div>
+    </main>
+
+    <script src="/assets/js/app.js"></script>
+    
+        function toPersianDigits(num) {
+            const farsiDigits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+            return num.toString().replace(/\d/g, x => farsiDigits[x]);
+        }
+        function formatFarsiMoney(num) {
+            return toPersianDigits(num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ","));
+        }
+
+        // لود کردن لیست سازمان‌ها در سلکتور
+        document.addEventListener("DOMContentLoaded", async () => {
+            try {
+                const res = await fetch('/api/get_orgs.php', { cache: 'no-store' });
+                const orgData = await res.json();
+                const orgs = orgData.data || [];
+                const select = document.getElementById('orgSelector');
+                select.innerHTML = '<option value="">-- یک کارفرما را انتخاب کنید --</option>';
+                orgs.forEach(org => {
+                    select.innerHTML += `<option value="${org.id}">${org.org_name}</option>`;
+                });
+                
+                // لود نام استودیو از لوکال استوریج در هدر فاکتور
+                const savedName = localStorage.getItem('studioName');
+                if(savedName) document.getElementById('studioName').innerText = savedName;
+                
+            } catch (e) { console.error("Error fetching orgs:", e); }
+        });
+
+        // تابع فرمت کردن اعداد به صورت پول (جداکننده هزارگان)
+        function formatMoney(number) {
+            return new Intl.NumberFormat('fa-IR').format(number);
+        }
+
+        // تابع دریافت اطلاعات فاکتور از سرور و رسم آن
+        async function generateInvoice() {
+            const orgId = document.getElementById('orgSelector').value;
+            if(!orgId) {
+                alert("لطفاً یک کارفرما را برای صدور فاکتور انتخاب کنید.");
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/generate_invoice.php?org_id=${orgId}`);
+                const data = await response.json();
+
+                if(data.status === 'success') {
+                    // نمایش برگه فاکتور
+                    document.getElementById('invoicePaper').style.display = 'block';
+                    document.getElementById('printBtn').style.display = 'inline-block';
+
+                    // پر کردن اطلاعات هدر
+                    
+                    // Fetch studio info
+                    try {
+                        const sRes = await fetch('/api/get_studio_info.php');
+                        const sResult = await sRes.json();
+                        if (sResult.status === 'success' && sResult.data) {
+                            if (sResult.data.name) document.getElementById('studioName').innerText = sResult.data.name;
+                            if (sResult.data.shaba) document.getElementById('shabaText').innerText = sResult.data.shaba;
+                        }
+                    } catch(e) {}
+
+                    document.getElementById('invNumber').innerText = toPersianDigits(data.invoice_number);
+                    document.getElementById('invDate').innerText = toPersianDigits(data.date);
+                    
+                    document.getElementById('invOrgName').innerText = data.organization.org_name;
+                    document.getElementById('invOrgIndustry').innerText = data.organization.industry;
+                    document.getElementById('invRepName').innerText = data.organization.rep_name;
+                    document.getElementById('invRepPhone').innerText = data.organization.rep_phone;
+
+                    // پر کردن جدول تعهدات
+                    const tbody = document.getElementById('invoiceItems');
+                    tbody.innerHTML = '';
+                    
+                    if(data.items.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">هیچ تعهدی برای این کارفرما در دیتابیس یافت نشد!</td></tr>';
+                    } else {
+                        Array.from(data.items).forEach((item, index) => {
+                            tbody.innerHTML += `
+                                <tr>
+                                    <td>${toPersianDigits(index + 1)}</td>
+                                    <td style="font-weight:bold;">${item.type}</td>
+                                    <td>${item.platform}</td>
+                                    <td>${toPersianDigits(item.qty)}</td>
+                                    <td>${formatFarsiMoney(item.unit_price)}</td>
+                                    <td style="color:var(--primary-color); font-weight:bold;">${formatFarsiMoney(item.row_total)}</td>
+                                </tr>
+                            `;
+                        });
+                    }
+
+                    // جمع کل
+                    document.getElementById('invTotal').innerText = formatFarsiMoney(data.total_amount);
+                    
+                } else {
+                    alert("خطا: " + data.message);
+                }
+            } catch (e) {
+                alert("خطا در ارتباط با سرور دیتابیس.");
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استودیو | مدیریت مجموعه‌ها</title>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <style>
+        .org-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; margin-top: 20px; }
+        .org-card { background: white; border: 1px solid var(--border-color); padding: 20px; border-radius: 12px; display: flex; flex-direction: column; position: relative; transition: 0.2s; cursor: pointer; }
+        .org-card:hover { border-color: var(--primary-color); box-shadow: 0 5px 15px rgba(0,0,0,0.05); transform: translateY(-3px); }
+        .btn-delete { position: absolute; left: 15px; top: 15px; background: #fee2e2; color: #ef4444; border: none; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: bold; }
+        .btn-edit { position: absolute; left: 75px; top: 15px; background: #f1f5f9; color: #475569; border: none; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: bold; }
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(5px); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-box { background: white; width: 90%; max-width: 800px; padding: 30px; border-radius: 15px; max-height: 90vh; overflow-y: auto; }
+        .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; margin-top: 20px; }
+        .content-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 15px; }
+    </style>
+</head>
+<%- include('sidebar') %>
+<body>
+    <div class="main-content">
+        <div class="header">
+            <div>
+                <h1>📁 مدیریت مجموعه‌های محتوا</h1>
+                <p style="color: #64748b; margin-top: 5px;">ساختاربندی محتواها در آلبوم‌های منظم</p>
+            </div>
+            <button class="btn btn-primary" onclick="openAddModal()">➕ ایجاد مجموعه جدید</button>
+        </div>
+
+        <div class="org-grid" id="collectionsGrid">
+            <!-- Loading -->
+            <p>در حال بارگذاری...</p>
+        </div>
+    </div>
+
+    <!-- Modal for Create/Edit -->
+    <div class="modal-overlay" id="addModal">
+        <div class="modal-box" style="max-width: 500px;">
+            <h2 id="modalTitle">ایجاد مجموعه جدید</h2>
+            <form id="addForm" onsubmit="submitForm(event)" style="margin-top: 20px;">
+                <input type="hidden" id="colId" name="colId">
+                <div class="form-group">
+                    <label>عنوان مجموعه *</label>
+                    <input type="text" id="title" class="form-control" required placeholder="مثال: ویدیوهای آموزشی قسمت ۱ تا ۲۰">
+                </div>
+                <div class="form-group" style="margin-top: 15px;">
+                    <label>سازمان مرتبط (اختیاری)</label>
+                    <select id="org_id" class="form-control">
+                        <option value="">بدون سازمان (ذخیره برای بعد)</option>
+                    </select>
+                </div>
+                
+                <div style="margin-top: 25px; display: flex; gap: 10px; justify-content: flex-end;">
+                    <button type="button" class="btn" style="background: #e2e8f0; color: #475569;" onclick="closeModals()">انصراف</button>
+                    <button type="submit" class="btn btn-primary">ذخیره مجموعه</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal for Viewing Contents -->
+    <div class="modal-overlay" id="viewModal">
+        <div class="modal-box" id="viewModalBox">
+            <h2 id="viewModalTitle">محتواهای مجموعه</h2>
+            <p style="color: #64748b; margin-top: 5px;" id="viewModalOrg"></p>
+            <div class="cards-grid" id="viewModalCards"></div>
+            <div style="margin-top: 25px; text-align: left;">
+                <button class="btn" style="background: #e2e8f0; color: #475569;" onclick="closeModals()">بستن</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        
+        window.allOrgs = [];
+        window.allSettings = {};
+        window.allColleagues = [];
+        window.allCollections = [];
+        window.allDepotItems = [];
+        
+        async function loadGlobals() {
+            try {
+                const [orgRes, setRes, colRes, collectRes] = await Promise.all([
+                    fetch('/api/get_orgs.php', { cache: 'no-store' }),
+                    fetch('/api/manage_settings.php', { cache: 'no-store' }),
+                    fetch('/api/get_colleagues.php'),
+                    fetch('/api/get_collections.php')
+                ]);
+                window.allOrgs = (await orgRes.json()).data || [];
+                window.allSettings = (await setRes.json()).data || {};
+                window.allColleagues = (await colRes.json()).data || [];
+                const collectionsResult = await collectRes.json();
+                window.allCollections = collectionsResult.data || [];
+                window.allDepotItems = collectionsResult.contents || [];
+                allContents = collectionsResult.contents || []; // Sync
+            } catch(e) { console.error('Failed to load globals', e); }
+        }
+
+        
+    window.toPersianDigits = function(str) {
+        const persianDigits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+        return str.toString().replace(/\d/g, x => persianDigits[x]);
+    };
+    window.toEnglishDigits = function(str) {
+        const persianDigits = [/۰/g, /۱/g, /۲/g, /۳/g, /۴/g, /۵/g, /۶/g, /۷/g, /۸/g, /۹/g];
+        let res = str.toString();
+        for(let i=0; i<10; i++) {
+            res = res.replace(persianDigits[i], i);
+        }
+        return res;
+    };
+    window.monthNames = [
+        "فروردین", "اردیبهشت", "خرداد",
+        "تیر", "مرداد", "شهریور",
+        "مهر", "آبان", "آذر",
+        "دی", "بهمن", "اسفند"
+    ];
+    function formatPublishDate(dateStr, timeStr) {
+        let timePart = timeStr ? ' - ساعت ' + window.toPersianDigits(timeStr) : '';
+        if (!dateStr) return '<span style="color:#94a3b8">تعیین نشده</span>';
+        const parts = window.toEnglishDigits(dateStr).split('/');
+        if (parts.length === 3) {
+            const y = parseInt(parts[0]);
+            const m = parseInt(parts[1]);
+            const d = parseInt(parts[2]);
+            return window.toPersianDigits(d) + ' ' + window.monthNames[m - 1] + ' ' + window.toPersianDigits(y) + timePart;
+        }
+        return window.toPersianDigits(dateStr) + timePart;
+    }
+
+        let collectionsList = [];
+        let orgsList = [];
+        let allContents = [];
+
+        async function loadData() {
+            try {
+                const [colRes, orgRes, contentsRes] = await Promise.all([
+                    fetch('/api/get_collections.php', { cache: 'no-store' }).then(r => r.json()),
+                    fetch('/api/get_orgs.php', { cache: 'no-store' }).then(r => r.json()),
+                    fetch('/api/get_depot_contents.php', { cache: 'no-store' }).then(r => r.json())
+                ]);
+                
+                if (colRes.status === 'success') collectionsList = colRes.data;
+                if (orgRes.status === 'success') orgsList = orgRes.data;
+                if (contentsRes.status === 'success') allContents = contentsRes.data;
+
+                renderCollections();
+                renderOrgsDropdown();
+            } catch (err) {
+                console.error(err);
+                alert('خطا در دریافت اطلاعات');
+            }
+        }
+
+        function renderOrgsDropdown() {
+            const select = document.getElementById('org_id');
+            select.innerHTML = '<option value="">بدون سازمان (ذخیره برای بعد)</option>';
+            orgsList.forEach(org => {
+                const opt = document.createElement('option');
+                opt.value = org.id;
+                opt.textContent = org.org_name;
+                select.appendChild(opt);
+            });
+        }
+
+        function renderCollections() {
+            const grid = document.getElementById('collectionsGrid');
+            grid.innerHTML = '';
+            
+            if (collectionsList.length === 0) {
+                grid.innerHTML = '<p style="color: #64748b; grid-column: 1/-1; text-align: center;">مجموعه‌ای یافت نشد.</p>';
+                return;
+            }
+
+            collectionsList.forEach(col => {
+                // Count how many items in this collection
+                const itemsCount = allContents.filter(c => c.collection_id === col.id).length;
+                
+                const card = document.createElement('div');
+                card.className = 'org-card';
+                card.onclick = (e) => {
+                    if(!e.target.closest('button')) {
+                        openViewModal(col.id);
+                    }
+                };
+                card.innerHTML = `
+                    <button class="btn-delete" onclick="deleteCol(${col.id})">حذف</button>
+                    <button class="btn-edit" onclick="openAddModal(${col.id})">ویرایش</button>
+                    
+                    <h3 style="margin: 0; font-size: 1.1rem; color: #1e293b; padding-left: 120px;">${col.title}</h3>
+                    
+                    <div style="margin-top: 15px; display: flex; align-items: center; gap: 8px;">
+                        <span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:${col.org_color || '#cbd5e1'}"></span>
+                        <span style="font-size: 0.9rem; color: #64748b;">${col.org_name}</span>
+                    </div>
+                    
+                    <div style="margin-top: 15px; font-size: 0.85rem; color: #94a3b8; display: flex; justify-content: space-between;">
+                        <span>تاریخ ایجاد: ${col.created_at || 'نامشخص'}</span>
+                        <span style="background: #f1f5f9; padding: 2px 8px; border-radius: 4px; color: #475569;">${itemsCount} محتوا</span>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function openAddModal(id = null) {
+            document.getElementById('addModal').style.display = 'flex';
+            const form = document.getElementById('addForm');
+            form.reset();
+            
+            if (id) {
+                document.getElementById('modalTitle').textContent = 'ویرایش مجموعه';
+                const col = collectionsList.find(c => c.id === id);
+                document.getElementById('colId').value = col.id;
+                document.getElementById('title').value = col.title;
+                document.getElementById('org_id').value = col.org_id || '';
+            } else {
+                document.getElementById('modalTitle').textContent = 'ایجاد مجموعه جدید';
+                document.getElementById('colId').value = '';
+            }
+        }
+        
+        function openViewModal(id) {
+            const col = collectionsList.find(c => c.id === id);
+            if(!col) return;
+            
+            document.getElementById('viewModalTitle').textContent = col.title;
+            document.getElementById('viewModalBox').style.maxWidth = '900px';
+            document.getElementById('viewModalBox').style.width = '90%';
+            document.getElementById('viewModalOrg').textContent = 'سازمان: ' + col.org_name;
+            
+            const cardsGrid = document.getElementById('viewModalCards');
+            cardsGrid.innerHTML = '';
+            
+            const items = allContents.filter(c => c.collection_id === id);
+            
+            // Sort by creation or title, let's just reverse for newest first or keep order
+            if(items.length === 0) {
+                cardsGrid.innerHTML = '<p style="color:#64748b; grid-column:1/-1;">هیچ محتوایی در این مجموعه وجود ندارد.</p>';
+            }
+            
+            
+            Array.from(items).forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = 'content-card';
+                div.style.cursor = 'pointer';
+                div.style.transition = 'transform 0.2s, box-shadow 0.2s';
+                div.onmouseover = () => { div.style.transform = 'translateY(-2px)'; div.style.boxShadow = '0 10px 15px -3px rgba(0,0,0,0.1)'; };
+                div.onmouseout = () => { div.style.transform = 'translateY(0)'; div.style.boxShadow = '0 1px 3px rgba(0,0,0,0.1)'; };
+                div.onclick = () => { window.openContentDetails(item.id); };
+                div.innerHTML = `
+                    <div style="font-size: 0.8rem; color: #94a3b8; margin-bottom: 5px;">#${index + 1}</div>
+                    <div style="font-weight: bold; font-size: 1.05rem; margin-bottom: 10px; color: #1e293b;">${item.title}</div>
+                    <div style="font-size: 0.85rem; color: #64748b; margin-bottom: 5px; display: flex; align-items: center; gap: 4px;"><span style="background: #f1f5f9; padding: 2px 6px; border-radius: 4px;">${item.content_type || 'نامشخص'}</span></div>
+                    <div style="font-size: 0.85rem; margin-top: 10px; margin-bottom: 5px;">وضعیت: ${translateStatus(item.status)}</div>
+                `;
+                cardsGrid.appendChild(div);
+            });
+
+            
+            document.getElementById('viewModal').style.display = 'flex';
+        }
+        
+        function translateStatus(s) {
+            if(s === 'raw') return 'خام';
+            if(s === 'todo') return 'در صف';
+            if(s === 'doing') return 'در حال تولید';
+            if(s === 'done') return 'تکمیل شده';
+            if(s === 'published') return 'بارگزاری شده (منتشر)';
+            if(s === 'archived') return 'آرشیو شده';
+            return s;
+        }
+
+        function closeModals() {
+            document.getElementById('addModal').style.display = 'none';
+            document.getElementById('viewModal').style.display = 'none';
+        }
+
+        async function submitForm(e) {
+            e.preventDefault();
+            const id = document.getElementById('colId').value;
+            const payload = {
+                action: id ? 'edit' : 'add',
+                id: id ? parseInt(id) : null,
+                title: document.getElementById('title').value,
+                org_id: document.getElementById('org_id').value
+            };
+
+            const res = await fetch('/api/manage_collections.php', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(payload)
+            }).then(r => r.json());
+
+            if (res.status === 'success') {
+                closeModals();
+                loadData();
+            } else {
+                alert(res.message);
+            }
+        }
+
+        async function deleteCol(id) {
+            if(!confirm('آیا از حذف این مجموعه اطمینان دارید؟ محتواهای آن حذف نمی‌شوند بلکه از مجموعه خارج می‌شوند.')) return;
+            const res = await fetch('/api/manage_collections.php', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ action: 'delete', id })
+            }).then(r => r.json());
+
+            if (res.status === 'success') {
+                loadData();
+            } else {
+                alert(res.message);
+            }
+        }
+
+        loadData();
+    function openContentDetails(id, editMode = false) {
+    const item = window.allDepotItems.find(i => i.id == id);
+    if (!item) { closeDetailsModal(); return; }
+
+    let stagesHtml = '<div style="color: #94a3b8; font-size: 0.9rem;">مرحله‌ای تعریف نشده</div>';
+    if (item.stages && item.stages.length > 0) {
+        let completed = item.completed_stages || [];
+        stagesHtml = '<div style="display: flex; flex-direction: column; gap: 8px;">' + 
+            item.stages.map(s => {
+                const isChecked = completed.includes(s) ? 'checked' : '';
+                const style = isChecked ? 'text-decoration: line-through; color: #94a3b8;' : 'color: #1e293b; font-weight: bold;';
+                return `<label style="display: flex; align-items: center; gap: 8px; cursor: pointer; background: #f8fafc; padding: 8px 12px; border-radius: 8px; border: 1px solid #e2e8f0;" onclick="event.stopPropagation()">
+                            <input type="checkbox" ${isChecked} onchange="toggleStage(${item.id}, '${s}', this.checked)">
+                            <span style="${style}">${s}</span>
+                        </label>`;
+            }).join('') + 
+            '</div>';
+    }
+
+    
+    let mgrDisplay = '<span style="color:#94a3b8">تعیین نشده</span>';
+    if (item.project_manager) {
+        const mgr = (window.allColleagues || []).find(c => c.full_name === item.project_manager);
+        const mAvatar = mgr && mgr.avatar_url ? mgr.avatar_url : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200';
+        mgrDisplay = `<span style="display:inline-flex; align-items:center; gap:4px;"><img src="${mAvatar}" style="width:20px; height:20px; border-radius:50%; object-fit:cover;"> ${item.project_manager}</span>`;
+    }
+    
+    let teamHtml = '<div style="color: #94a3b8; font-size: 0.9rem;">تیمی اختصاص نیافته</div>';
+    if (item.assigned_colleagues && item.assigned_colleagues.length > 0) {
+        teamHtml = '<div style="display:flex; flex-wrap:wrap; gap:8px;">' + item.assigned_colleagues.map(name => {
+            const coll = (window.allColleagues || []).find(c => c.full_name === name);
+            const avatar = coll && coll.avatar_url ? coll.avatar_url : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200';
+            return `<span style="display:inline-flex; align-items:center; gap:4px; background:#f1f5f9; padding:2px 8px; border-radius:12px; font-size:0.85rem; border:1px solid #e2e8f0;"><img src="${avatar}" style="width:20px; height:20px; border-radius:50%; object-fit:cover;"> ${name}</span>`;
+        }).join('') + '</div>';
+    }
+    
+    let platformsHtml = '<div style="color: #94a3b8; font-size: 0.9rem;">پلتفرمی مشخص نشده</div>';
+    if (item.publish_platforms && item.publish_platforms.length > 0) {
+        platformsHtml = item.publish_platforms.map(p => {
+            const platformSetting = window.allSettings?.platform?.find(sp => sp.setting_key === p);
+            const icon = platformSetting && platformSetting.icon ? platformSetting.icon : p;
+            let logoHtml = '';
+            if (platformSetting && platformSetting.logo_url) {
+                logoHtml = `<img src="${platformSetting.logo_url}" style="width:16px; height:16px; object-fit:cover; border-radius:50%; vertical-align:middle; margin-right:4px;">`;
+            }
+            
+            const isPublished = (item.published_platforms || []).includes(p);
+            const bgColor = isPublished ? '#dcfce3' : '#fdf2f8';
+            const color = isPublished ? '#16a34a' : '#db2777';
+            const style = `cursor:pointer; background: ${bgColor}; color: ${color}; padding: 2px 8px; border-radius: 4px; font-size: 1rem; display:inline-flex; align-items:center; border: 1px solid ${isPublished ? '#bbf7d0' : 'transparent'}; transition: 0.2s;`;
+            
+            return `<span style="${style}" title="${p}" onclick="event.stopPropagation(); togglePlatformPublished(${item.id}, '${p}', ${!isPublished})">
+                ${isPublished ? '<span style="font-size:0.7rem; margin-left:4px;">✔️</span>' : ''}${logoHtml || icon}
+            </span>`;
+        }).join(' ');
+    }
+
+    const safeCaption = (item.caption || '').replace(/"/g, '&quot;');
+    const safeVideoLink = (item.video_link || '').replace(/"/g, '&quot;');
+    const safeCoverLink = (item.cover_link || '').replace(/"/g, '&quot;');
+
+    const isValidUrl = (str) => {
+        try { new URL(str); return true; } catch (e) { return false; }
+    };
+    
+    const renderLinkGroup = (title, field, value) => {
+        const isValid = value && isValidUrl(value);
+        const icon = isValid ? '<span style="color: green; font-weight:bold;">✔</span>' : (value ? '<span style="color: red; font-weight:bold;">✖</span>' : '<span style="color: #94a3b8;">-</span>');
+        
+        return `
+            <div style="background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; display:flex; align-items:center; gap: 12px; flex-wrap:wrap;">
+                <span style="font-weight:bold; min-width: 100px;">${title}:</span>
+                ${icon}
+                ${value ? `<a href="${value}" target="_blank" style="background: var(--primary-color); color: white; padding: 6px 16px; border-radius: 6px; text-decoration: none; font-size:0.9rem;">${title}</a>` : '<span style="font-size:0.9rem; color:#94a3b8;">لینکی ثبت نشده</span>'}
+                ${value ? `<button onclick="navigator.clipboard.writeText('${value}'); alert('کپی شد')" style="background:none; border:none; cursor:pointer; font-size:1.2rem;" title="کپی لینک">📋</button>` : ''}
+                <button onclick="document.getElementById('edit_${field}').style.display='block'" style="background:none; border:none; cursor:pointer; font-size:1.2rem;" title="ویرایش لینک">⚙️</button>
+                <div id="edit_${field}" style="display:none; width:100%; margin-top:8px;">
+                    <input type="text" id="input_${field}" value="${value}" style="width:100%; padding:8px; border:1px solid #ddd; border-radius:6px; margin-bottom:8px;" placeholder="لینک جدید را وارد کنید">
+                    <button onclick="saveField(${item.id}, '${field}', document.getElementById('input_${field}').value)" style="background: #10b981; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer;">ثبت</button>
+                    <button onclick="document.getElementById('edit_${field}').style.display='none'" style="background: #f1f5f9; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer;">انصراف</button>
+                </div>
+            </div>
+        `;
+    };
+
+    let componentsHtml = '';
+    if (item.components_count && Object.keys(item.components_count).length > 0) {
+        componentsHtml = `<div style="display:flex; gap: 6px; font-size: 0.85rem; margin-top: 6px; flex-wrap: wrap;">`;
+        for (const [key, count] of Object.entries(item.components_count)) {
+            if (count > 0) {
+                componentsHtml += `<span style="background: #fee2e2; color: #b91c1c; padding: 4px 10px; border-radius: 8px; font-weight: bold; font-size: 0.95rem; border: 1px solid #fca5a5; display: inline-flex; align-items: center; gap: 4px;">📦 ${window.toPersianDigits(count)} عدد ${key}</span>`;
+            }
+        }
+        componentsHtml += `</div>`;
+    }
+
+    let titleBlock = `
+        <div style="border-bottom: 1px dashed #e2e8f0; padding-bottom: 10px; display:flex; justify-content:space-between; align-items:flex-start;">
+            <div style="display:flex; flex-direction:column; gap:4px;">
+                <span style="font-size: 1.3rem; font-weight: bold; color: var(--primary-color);">${item.title || 'بدون عنوان'}</span>
+                ${componentsHtml}
+            </div>
+            <div style="display:flex; gap:8px;">
+                <button onclick="archiveContent(${item.id})" style="background:#fff7ed; border:1px solid #fed7aa; color:#c2410c; padding:6px 12px; border-radius:6px; font-size:0.9rem; cursor:pointer;">🗄️ آرشیو</button>
+                <button onclick="openContentDetails(${item.id}, true)" style="background:#e2e8f0; border:none; padding:6px 12px; border-radius:6px; font-size:0.9rem; cursor:pointer; color:#334155;">✏️ ویرایش کلی</button>
+            </div>
+        </div>
+    `;
+
+    if (editMode) {
+        titleBlock = `
+            <div style="border-bottom: 1px dashed #e2e8f0; padding-bottom: 10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
+                    <input type="text" id="edit_title" value="${item.title || ''}" style="width:100%; padding:8px; border:1px solid #ddd; border-radius:6px; font-size:1.1rem; font-weight:bold; color:var(--primary-color);" placeholder="عنوان محتوا">
+                    <button onclick="openContentDetails(${item.id}, false)" style="background:#f1f5f9; border:none; padding:6px 12px; border-radius:6px; font-size:0.9rem; cursor:pointer; margin-right:8px; color:#334155;">بازگشت</button>
+                </div>
+                <div style="font-size:0.85rem; color:#64748b; margin-bottom: 5px; font-weight:bold;">تعداد اجزای محتوا:</div>
+                <div style="display:flex; gap: 8px; flex-wrap: wrap;">
+                    <label style="display:flex; align-items:center; gap:4px;"><input type="number" min="0" class="edit-comp-count" data-name="ویدئو" value="${item.components_count?.['ویدئو'] || 0}" style="width:50px; padding:4px; border:1px solid #ddd; border-radius:4px; text-align:center;"> ویدئو</label>
+                    <label style="display:flex; align-items:center; gap:4px;"><input type="number" min="0" class="edit-comp-count" data-name="پوستر گرافیکی" value="${item.components_count?.['پوستر گرافیکی'] || 0}" style="width:50px; padding:4px; border:1px solid #ddd; border-radius:4px; text-align:center;"> پوستر</label>
+                    <label style="display:flex; align-items:center; gap:4px;"><input type="number" min="0" class="edit-comp-count" data-name="فایل صوتی" value="${item.components_count?.['فایل صوتی'] || 0}" style="width:50px; padding:4px; border:1px solid #ddd; border-radius:4px; text-align:center;"> صوت</label>
+                    <label style="display:flex; align-items:center; gap:4px;"><input type="number" min="0" class="edit-comp-count" data-name="متن/کپشن" value="${item.components_count?.['متن/کپشن'] || 0}" style="width:50px; padding:4px; border:1px solid #ddd; border-radius:4px; text-align:center;"> متن</label>
+                    <label style="display:flex; align-items:center; gap:4px;"><input type="number" min="0" class="edit-comp-count" data-name="استوری" value="${item.components_count?.['استوری'] || 0}" style="width:50px; padding:4px; border:1px solid #ddd; border-radius:4px; text-align:center;"> استوری</label>
+                </div>
+            </div>
+        `;
+    }
+
+    let fieldsHtml = '';
+    if (!editMode) {
+        const colTitle = item.collection_id ? ((window.allCollections || []).find(c => c.id === item.collection_id)?.title || 'نامشخص') : '<span style="color:#94a3b8">مشخص نشده</span>';
+        fieldsHtml = `
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                <div><strong style="color:#64748b; font-size:0.85rem;">سازمان / کارفرما:</strong> <div style="margin-top:4px; display:flex; align-items:center; gap:6px;">${item.org_logo ? `<img src="${item.org_logo}" style="width:24px; height:24px; border-radius:50%; object-fit:cover;">` : '🏢'} ${item.org_name || '<span style="color:#94a3b8">مشخص نشده</span>'}</div></div>
+                <div><strong style="color:#64748b; font-size:0.85rem;">نوع محتوا:</strong> <div style="margin-top:4px;"><span style="background:#e0e7ff; color:#4f46e5; padding:4px 10px; border-radius:6px; font-weight:bold;">${item.content_type || 'نامشخص'}</span></div></div>
+                
+                <div><strong style="color:#64748b; font-size:0.85rem;">📁 مجموعه (آلبوم):</strong> <div style="margin-top:4px;">${colTitle}</div></div>
+                <div><strong style="color:#64748b; font-size:0.85rem;">👤 مدیر پروژه:</strong> <div style="margin-top:4px;">${mgrDisplay}</div></div>
+                
+                <div><strong style="color:#64748b; font-size:0.85rem;">👥 همکاران تیم:</strong> <div style="margin-top:4px;">${teamHtml}</div></div>
+                <div><strong style="color:#64748b; font-size:0.85rem;">📅 تاریخ انتشار:</strong> <div style="margin-top:4px;">${formatPublishDate(item.publish_date, item.publish_time)}</div></div>
+                
+                <div style="grid-column: 1 / -1;"><strong style="color:#64748b; font-size:0.85rem;">📱 پلتفرم‌های انتشار:</strong> <div style="margin-top:4px; display:flex; gap:4px; flex-wrap:wrap;">${platformsHtml}</div></div>
+            </div>
+        `;
+    } else {
+        const orgOptions = (window.allOrgs || []).map(o => `<option value="${o.id}" ${item.org_id == o.id ? 'selected' : ''}>${o.org_name}</option>`).join('');
+        
+const currentCollection = (window.allCollections || []).find(c => c.id == item.collection_id);
+const currentCollectionTitle = currentCollection ? currentCollection.title : '';
+const colOptions = (window.allCollections || []).map(c => `<option value="${c.title}"></option>`).join('');
+
+        const typeOptions = (window.allSettings?.content_type || []).map(t => `<option value="${t.setting_key}" ${item.content_type == t.setting_key ? 'selected' : ''}>${t.setting_key}</option>`).join('');
+        const mgrDatalist = (window.allColleagues || []).map(u => `<option value="${u.full_name}">`).join('');
+        const teamCheckboxes = (window.allColleagues || []).map(u => `
+            <label class="team-checkbox-item" style="display:flex; align-items:center; gap:6px; padding:4px 0; font-size:0.9rem; cursor:pointer;">
+                <input type="checkbox" name="edit_team_cb" value="${u.full_name}" ${(item.assigned_colleagues || []).includes(u.full_name) ? 'checked' : ''}>
+                <span class="team-name">${u.full_name}</span>
+            </label>
+        `).join('');
+        const platOptions = (window.allSettings?.platform || []).map(p => `<label><input type="checkbox" name="edit_platforms" value="${p.setting_key}" ${(item.publish_platforms || []).includes(p.setting_key) ? 'checked' : ''}> ${p.setting_key}</label>`).join(' &nbsp; ');
+        const stagesOptions = (window.allSettings?.stages || []).map(s => `<label><input type="checkbox" name="edit_stages" value="${s.setting_key}" ${(item.stages || []).includes(s.setting_key) ? 'checked' : ''}> ${s.setting_key}</label>`).join(' &nbsp; ');
+
+        fieldsHtml = `
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                <div>
+                    <strong style="color:#64748b; font-size:0.85rem;">🏢 سازمان / کارفرما:</strong>
+                    <select id="edit_org_id" style="width:100%; padding:8px; border:1px solid #ddd; border-radius:6px; margin-top:4px;">
+                        <option value="">-- انتخاب --</option>
+                        ${orgOptions}
+                    </select>
+                </div>
+                <div>
+                    <strong style="color:#64748b; font-size:0.85rem;">📁 مجموعه:</strong>
+                    <input list="col_list" id="edit_collection_title" value="${currentCollectionTitle}" placeholder="تایپ یا انتخاب مجموعه..." style="width:100%; padding:8px; border:1px solid #ddd; border-radius:6px; margin-top:4px;">
+                    <datalist id="col_list">${colOptions}</datalist>
+                </div>
+                <div>
+                    <strong style="color:#64748b; font-size:0.85rem;">نوع محتوا:</strong>
+                    <select id="edit_content_type" style="width:100%; padding:8px; border:1px solid #ddd; border-radius:6px; margin-top:4px;">
+                        <option value="">-- انتخاب --</option>
+                        ${typeOptions}
+                    </select>
+                </div>
+                <div>
+                    <strong style="color:#64748b; font-size:0.85rem;">👤 مدیر پروژه:</strong>
+                    <input type="text" id="edit_project_manager" list="mgr_suggestions" value="${item.project_manager || ''}" onchange="handleManagerChange()" oninput="handleManagerChange()"  style="width:100%; padding:8px; border:1px solid #ddd; border-radius:6px; margin-top:4px;" placeholder="جستجو یا انتخاب...">
+                    <datalist id="mgr_suggestions">
+                        ${mgrDatalist}
+                    </datalist>
+                </div>
+                <div>
+                    <strong style="color:#64748b; font-size:0.85rem;">👥 همکاران تیم:</strong>
+                    <div style="margin-top:4px; border:1px solid #ddd; border-radius:6px; padding:8px; background:white;">
+                        <input type="text" id="team_filter" placeholder="🔍 جستجوی همکار..." onkeyup="filterTeam()" style="width:100%; padding:6px; border:1px solid #e2e8f0; border-radius:4px; margin-bottom:8px; font-size:0.85rem;">
+                        <div id="team_checkbox_list" style="max-height:120px; overflow-y:auto; display:flex; flex-direction:column; gap:2px;">
+                            ${teamCheckboxes}
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <strong style="color:#64748b; font-size:0.85rem;">📅 تاریخ انتشار:</strong>
+                    <div style="display:flex; gap:10px;"><input type="text" id="edit_publish_date" value="${item.publish_date || ''}" style="flex:1; padding:8px; border:1px solid #ddd; border-radius:6px; margin-top:4px;" placeholder="1405/05/10"><input type="time" id="edit_publish_time" value="${item.publish_time || ''}" style="width:120px; padding:8px; border:1px solid #ddd; border-radius:6px; margin-top:4px;" placeholder="ساعت انتشار"></div>
+                </div>
+                <div>
+                    <strong style="color:#64748b; font-size:0.85rem;">📱 پلتفرم‌های انتشار:</strong>
+                    <div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:12px;">
+                        ${platOptions}
+                    </div>
+                </div>
+                <div style="grid-column:span 2;">
+                    <strong style="color:#64748b; font-size:0.85rem;">📋 مراحل تولید لازم:</strong>
+                    <div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:12px; background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #e2e8f0;">
+                        ${stagesOptions}
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    const html = `
+        <div style="display: flex; flex-direction: column; gap: 20px; font-size: 0.95rem;">
+            ${titleBlock}
+            
+            ${fieldsHtml}
+
+            <!-- لینک‌ها -->
+            <div style="display:flex; flex-direction:column; gap: 12px;">
+                ${renderLinkGroup('فایل ویدئو', 'video_link', item.video_link || '')}
+                ${renderLinkGroup('کاور ویدئو', 'cover_link', item.cover_link || '')}
+            </div>
+
+            <!-- کپشن -->
+            <div style="background: #f8fafc; padding: 16px; border-radius: 12px; border: 1px solid #e2e8f0;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                    <strong style="color:#0f172a;">📝 متن کپشن:</strong>
+                    <button onclick="navigator.clipboard.writeText(document.getElementById('caption_text').value); alert('کپشن کپی شد')" style="background:#e2e8f0; border:none; padding:4px 12px; border-radius:6px; cursor:pointer; font-size:0.9rem;">📋 کپی کل متن</button>
+                </div>
+                <textarea id="caption_text" rows="4" style="width:100%; padding:12px; border:1px solid #ddd; border-radius:8px; resize:vertical; font-family:inherit;" placeholder="متن کپشن را اینجا بنویسید...">${item.caption || ''}</textarea>
+                <div style="text-align:left; margin-top:8px;">
+                    <button onclick="saveField(${item.id}, 'caption', document.getElementById('caption_text').value)" style="background: #10b981; color: white; border: none; padding: 6px 16px; border-radius: 6px; cursor: pointer;">ذخیره کپشن</button>
+                </div>
+            </div>
+            
+            ${!editMode ? `<div style="background: #f8fafc; padding: 16px; border-radius: 12px; border: 1px solid #e2e8f0;">
+                <strong style="color:#0f172a; display:block; margin-bottom:12px;">📋 مراحل انجام کار:</strong>
+                ${stagesHtml}
+            </div>` : ''}
+
+            ${editMode ? `<div style="margin-top:20px;">
+                <button onclick="saveAllEditFields(${item.id})" style="width:100%; padding:14px; background:var(--primary-color); color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:1.1rem;">💾 ذخیره همه تغییرات</button>
+            </div>` : ''}
+        </div>
+    `;
+
+    document.getElementById('detailsContent').innerHTML = html;
+    document.getElementById('detailsModal').style.display = 'flex';
+}
+window.openContentDetails = openContentDetails;
+
+async function saveAllEditFields(id) {
+    const title = document.getElementById('edit_title').value;
+    const org_id = document.getElementById('edit_org_id').value;
+    const content_type = document.getElementById('edit_content_type').value;
+    const project_manager = document.getElementById('edit_project_manager').value;
+    const typedColTitle = document.getElementById('edit_collection_title').value.trim();
+    let collection_id = null;
+    if (typedColTitle) {
+        const found = (window.allCollections || []).find(c => c.title === typedColTitle);
+        if (found) collection_id = found.id;
+        else collection_id = typedColTitle; // We will pass string to let server know it's a new one
+    }
+
+    const assigned_colleagues = Array.from(document.querySelectorAll('input[name="edit_team_cb"]:checked')).map(cb => cb.value);
+    
+    const publish_date = document.getElementById('edit_publish_date').value;
+    const publish_time = document.getElementById('edit_publish_time').value;
+    
+    const publish_platforms = Array.from(document.querySelectorAll('input[name="edit_platforms"]:checked')).map(cb => cb.value);
+    const stages = Array.from(document.querySelectorAll('input[name="edit_stages"]:checked')).map(cb => cb.value);
+
+    try {
+        
+        const components_count = {};
+        document.querySelectorAll('.edit-comp-count').forEach(input => {
+            const val = parseInt(input.value);
+            if (val > 0) components_count[input.dataset.name] = val;
+        });
+        
+        const payload = {
+            id, title, org_id, collection_id: collection_id, content_type, project_manager, 
+            assigned_colleagues, publish_date, publish_time, publish_platforms, stages,
+            components_count
+        };
+        const res = await fetch('/api/update_content_details.php', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+        const result = await res.json();
+        if (result.status === 'success') {
+            await loadDepot();
+            alert('تغییرات با موفقیت ذخیره شد');
+            openContentDetails(id, false);
+        } else {
+            alert('خطا در ثبت اطلاعات');
+        }
+    } catch (e) {
+        console.error(e);
+        alert('خطا در ارتباط با سرور');
+    }
+}
+window.saveAllEditFields = saveAllEditFields;
+
+window.filterTeam = function() {
+    const term = document.getElementById('team_filter').value.toLowerCase();
+    const items = document.querySelectorAll('.team-checkbox-item');
+    Array.from(items).forEach(item => {
+        const name = item.querySelector('.team-name').innerText.toLowerCase();
+        if (name.includes(term)) {
+            item.style.display = 'flex';
+        } else {
+            item.style.display = 'none';
+        }
+    });
+};
+
+async function saveField(id, field, value) {
+    try {
+        const payload = { id };
+        payload[field] = value;
+        const res = await fetch('/api/update_content_details.php', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+        const result = await res.json();
+        if (result.status === 'success') {
+            await loadDepot();
+            openContentDetails(id);
+        } else {
+            alert('خطا در ثبت اطلاعات');
+        }
+    } catch(e) {
+        console.error(e);
+        alert('خطا در ارتباط با سرور');
+    }
+}
+window.saveField = saveField;
+
+async function archiveContent(id) {
+    if(!confirm('آیا از آرشیو کردن این محتوا اطمینان دارید؟ محتوا از دپو خارج شده و به بخش آرشیو می‌رود.')) return;
+    try {
+        const res = await fetch('/api/add_content.php', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ action: 'update_status', id: parseInt(id), status: 'archived' })
+        });
+        const result = await res.json();
+        if (result.status === 'success') {
+            closeDetailsModal();
+            loadDepot(); // reload the board
+        } else {
+            alert(result.message);
+        }
+    } catch(e) {
+        alert('خطا در ارتباط با سرور');
+    }
+}
+window.archiveContent = archiveContent;
+
+function closeDetailsModal() {
+    document.getElementById('detailsModal').style.display = 'none';
+}
+window.closeDetailsModal = closeDetailsModal;
+
+async function toggleStage(id, stage, isChecked) {
+    try {
+        const res = await fetch('/api/toggle_stage.php', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ id, stage, isChecked })
+        });
+        const result = await res.json();
+        if (result.status === 'success') {
+            const item = window.allDepotItems.find(i => i.id == id);
+            if(item) {
+                if(!item.completed_stages) item.completed_stages = [];
+                if(isChecked) {
+                    if(!item.completed_stages.includes(stage)) item.completed_stages.push(stage);
+                } else {
+                    item.completed_stages = item.completed_stages.filter(s => s !== stage);
+                }
+                openContentDetails(id); // refresh modal
+            }
+        }
+    } catch(e) { console.error(e); }
+}
+window.openContentDetails = openContentDetails;
+    window.closeDetailsModal = closeDetailsModal;
+</script>
+
+<div class="modal" id="detailsModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999; justify-content:center; align-items:center;">
+    <div class="modal-content" style="background:white; padding:20px; border-radius:12px; max-height: 85vh; overflow-y: auto; width: 600px; max-width: 95%;">
+        <div class="flex-responsive" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 20px;">
+            <h3 style="margin: 0; color: var(--text-dark);">🏷️ شناسنامه محتوا</h3>
+            <button onclick="window.closeDetailsModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b;">&times;</button>
+        </div>
+        <div id="detailsContent" style="line-height: 1.8; color: var(--text-dark);">
+        </div>
+        <div style="margin-top: 24px; text-align: left;">
+            <button onclick="window.closeDetailsModal()" class="btn-primary" style="padding: 10px 20px;">بستن</button>
+        </div>
+    </div>
+</div>
+</body>
+</html>

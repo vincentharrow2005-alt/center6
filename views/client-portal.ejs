@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>پورتال کارفرمایان (پنل مدیریت)</title>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <style>
+        .org-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid var(--border-color);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+        }
+        .org-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .org-logo {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #e2e8f0;
+        }
+        .link-box {
+            background: #f8fafc;
+            padding: 10px 15px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-family: monospace;
+            direction: ltr;
+            font-size: 0.9rem;
+            color: #475569;
+        }
+        .copy-btn {
+            background: #e0f2fe;
+            color: #0284c7;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<%- include('sidebar') %>
+<body>
+    <main class="main-content">
+        <div style="margin-bottom: 30px;">
+            <h2>📱 مدیریت پورتال کارفرمایان</h2>
+            <p style="color: var(--text-gray);">در این بخش می‌توانید لینک‌های اختصاصی هر برند برای انتخاب مناسبت‌ها و تایید محتوا را مشاهده کرده و برای آنها ارسال کنید.</p>
+        </div>
+
+        <div id="orgsList">
+            <div style="text-align: center; padding: 50px; color: gray;">⏳ در حال بارگذاری کارفرماها...</div>
+        </div>
+    </main>
+
+    <script src="/assets/js/app.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            loadClientPortals();
+        });
+
+        async function loadClientPortals() {
+            try {
+                const res = await fetch('/api/get_orgs.php', { cache: 'no-store' });
+                const orgData = await res.json();
+                const orgs = orgData.data || [];
+                
+                const list = document.getElementById('orgsList');
+                list.innerHTML = '';
+                
+                if(orgs.length === 0) {
+                    list.innerHTML = '<div style="text-align: center; padding: 50px; color: gray;">هیچ کارفرمایی ثبت نشده است.</div>';
+                    return;
+                }
+
+                // Get current Persian year/month for the smart-events link
+                const jalaaliDate = new Intl.DateTimeFormat('fa-IR-u-nu-latn', { year: 'numeric', month: 'numeric' }).format(new Date());
+                const [year, month] = jalaaliDate.split('/');
+                
+                const baseUrl = window.location.origin;
+
+                orgs.forEach(org => {
+                    const eventsLink = `${baseUrl}/client-events.php?org_id=${org.id}&year=${year}&month=${month}`;
+                    
+                    list.innerHTML += `
+                        <div class="org-card">
+                            <div class="org-info">
+                                <img src="${org.logo_url}" class="org-logo" alt="${org.org_name}">
+                                <div>
+                                    <h3 style="margin-bottom: 5px; color: #0f172a;">${org.org_name}</h3>
+                                    <span style="font-size: 0.85rem; color: #64748b; background: #f1f5f9; padding: 3px 8px; border-radius: 4px;">${org.industry}</span>
+                                </div>
+                            </div>
+                            
+                            <div style="display: flex; flex-direction: column; gap: 10px;">
+                                <div>
+                                    <div style="font-size: 0.85rem; color: #64748b; margin-bottom: 5px;">🔗 لینک اختصاصی مناسبت‌های این ماه:</div>
+                                    <div class="link-box">
+                                        <span style="overflow: hidden; text-overflow: ellipsis; max-width: 300px; white-space: nowrap;">${eventsLink}</span>
+                                        <button class="copy-btn" onclick="copyToClipboard('${eventsLink}')">کپی</button>
+                                    </div>
+                                </div>
+                                <div style="font-size: 0.85rem; color: #10b981;">
+                                    ✓ دسترسی به پورتال با نام کاربری: <strong>${org.username || 'تنظیم نشده'}</strong>
+                                </div>
+                                <div style="font-size: 0.85rem; color: #f59e0b; margin-top: 5px;">
+                                    💬 بازخوردها: در این ماه بازخوردی ثبت نشده است.
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            } catch(e) {
+                console.error(e);
+                document.getElementById('orgsList').innerHTML = '<div style="text-align: center; padding: 50px; color: red;">خطا در ارتباط با سرور.</div>';
+            }
+        }
+
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                alert('لینک کپی شد!');
+            }).catch(err => {
+                console.error('Copy failed', err);
+            });
+        }
+    </script>
+</body>
+</html>

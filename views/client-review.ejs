@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تایید و بازبینی محتوا</title>
+    <link rel="stylesheet" href="/assets/css/style.css">
+    <style>
+        body { background-color: #f8fafc; padding: 20px; font-family: Tahoma, Arial, sans-serif; }
+        .container { max-width: 900px; margin: 0 auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .content-card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin-bottom: 20px; transition: 0.3s; }
+        .content-card:hover { border-color: #94a3b8; }
+        .content-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px; }
+        .content-title { font-size: 1.25rem; font-weight: bold; color: #1e293b; margin-bottom: 5px; }
+        .content-type { display: inline-block; padding: 4px 10px; background: #f1f5f9; color: #475569; border-radius: 6px; font-size: 0.85rem; }
+        .content-status { font-size: 0.85rem; font-weight: bold; padding: 4px 10px; border-radius: 6px; }
+        .status-needs_revision { background: #fee2e2; color: #991b1b; }
+        .status-approved_by_client { background: #dcfce7; color: #166534; }
+        .status-pending { background: #fef9c3; color: #854d0e; }
+        .details-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 15px; }
+        .detail-item { font-size: 0.9rem; color: #475569; }
+        .detail-label { font-weight: bold; color: #64748b; margin-bottom: 3px; display: block; font-size: 0.8rem; }
+        
+        .action-buttons { display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid #f1f5f9; padding-top: 15px; }
+        .btn-approve { background: #10b981; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .btn-reject { background: #ef4444; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .btn-link { background: #3b82f6; color: white; text-decoration: none; padding: 8px 15px; border-radius: 6px; font-weight: bold; font-size: 0.9rem; display: inline-block; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div style="text-align: center; margin-bottom: 30px;">
+            <% if (typeof org !== 'undefined' && org) { %>
+                <div style="margin-bottom: 15px;">
+                    <% if (org.logo_url) { %>
+                        <img src="<%= org.logo_url %>" alt="<%= org.org_name %>" style="width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 3px solid <%= org.color || '#4f46e5' %>; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
+                    <% } else { %>
+                        <div style="width: 80px; height: 80px; border-radius: 50%; background: <%= org.color || '#4f46e5' %>; color: white; display: inline-flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: bold; box-shadow: 0 4px 10px rgba(0,0,0,0.1);"><%= org.org_name.substring(0, 1) %></div>
+                    <% } %>
+                </div>
+                <h2 style="color: #1e293b; margin-bottom: 5px;"><%= org.org_name %></h2>
+            <% } %>
+            <h1 style="color: var(--primary-color); margin-bottom: 10px; margin-top: 20px;">تایید و بازبینی محتوا</h1>
+            <p style="color: #64748b; font-size: 1.05rem;">محتواهای تولید شده در این بخش جهت بررسی، تایید و یا اعلام نیاز به اصلاح قرار می‌گیرند.</p>
+        </div>
+
+        <div id="contentList">
+            <div style="padding: 30px; text-align: center; color: #94a3b8;">در حال بارگذاری...</div>
+        </div>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const org_id = urlParams.get('org_id');
+
+        function toPersianDigits(str) {
+            const persianNumbers = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+            if(!str && str !== 0) return '';
+            return str.toString().replace(/[0-9]/g, function (w) {
+                return persianNumbers[+w];
+            });
+        }
+
+        async function loadContent() {
+            try {
+                const res = await fetch(`/api/get_client_data.php?org_id=${org_id}`);
+                const data = await res.json();
+                
+                const list = document.getElementById('contentList');
+                list.innerHTML = '';
+                
+                if (data.status === 'success' && data.pending && data.pending.length > 0) {
+                    const reviewableContent = data.pending.filter(c => 
+                        (c.status === 'done' || c.status === 'approved_by_client' || c.status === 'needs_revision') && !c.is_recurrence_instance
+                    );
+
+                    if (reviewableContent.length === 0) {
+                        list.innerHTML = '<div style="padding: 40px; text-align: center; color: #64748b; background: #f8fafc; border-radius: 8px; border: 1px dashed #cbd5e1;">محتوایی برای بررسی وجود ندارد.</div>';
+                        return;
+                    }
+
+                    reviewableContent.forEach(item => {
+                        let statusClass = 'status-pending';
+                        let statusText = 'در انتظار بررسی';
+                        
+                        if (item.status === 'approved_by_client') {
+                            statusClass = 'status-approved_by_client';
+                            statusText = 'تایید شده';
+                        } else if (item.status === 'needs_revision') {
+                            statusClass = 'status-needs_revision';
+                            statusText = 'نیاز به اصلاح';
+                        }
+                        
+                        const publishDate = item.publish_date ? toPersianDigits(item.publish_date) + (item.publish_time ? ' - ' + toPersianDigits(item.publish_time) : '') : 'نامشخص';
+                        
+                        list.innerHTML += `
+                            <div class="content-card" id="card-${item.id}">
+                                <div class="content-header">
+                                    <div>
+                                        <div class="content-title">${item.title}</div>
+                                        <div class="content-type">${item.content_type || 'نامشخص'}</div>
+                                    </div>
+                                    <div class="content-status ${statusClass}">${statusText}</div>
+                                </div>
+                                
+                                <div class="details-grid">
+                                    <div class="detail-item">
+                                        <span class="detail-label">📅 تاریخ انتشار:</span>
+                                        ${publishDate}
+                                    </div>
+                                    <div class="detail-item">
+                                        <span class="detail-label">📱 پلتفرم‌ها:</span>
+                                        ${item.publish_platforms && item.publish_platforms.length > 0 ? item.publish_platforms.join('، ') : 'نامشخص'}
+                                    </div>
+                                </div>
+                                
+                                ${item.caption ? `
+                                <div style="margin-bottom: 15px;">
+                                    <span class="detail-label">📝 کپشن / متن:</span>
+                                    <div style="background: #f8fafc; padding: 10px; border-radius: 6px; font-size: 0.9rem; line-height: 1.6; max-height: 150px; overflow-y: auto; white-space: pre-wrap;">${item.caption}</div>
+                                </div>
+                                ` : ''}
+
+                                ${item.video_link ? `
+                                <div style="margin-bottom: 15px;">
+                                    <span class="detail-label">🔗 لینک فایل نهایی:</span>
+                                    <a href="${item.video_link}" target="_blank" class="btn-link">مشاهده فایل / ویدیو</a>
+                                </div>
+                                ` : ''}
+                                
+                                ${item.cover_link ? `
+                                <div style="margin-bottom: 15px;">
+                                    <span class="detail-label">🖼️ کاور / تصویر:</span>
+                                    <img src="${item.cover_link}" style="max-width: 200px; border-radius: 8px; border: 1px solid #e2e8f0; display: block; margin-top: 5px;">
+                                </div>
+                                ` : ''}
+
+                                <div class="action-buttons">
+                                    <button class="btn-approve" onclick="reviewContent(${item.id}, 'approve')" ${item.status === 'approved_by_client' ? 'style="opacity: 0.5; cursor: not-allowed;" disabled' : ''}>✅ تایید نهایی</button>
+                                    <button class="btn-reject" onclick="reviewContent(${item.id}, 'reject')" ${item.status === 'needs_revision' ? 'style="opacity: 0.5; cursor: not-allowed;" disabled' : ''}>❌ نیاز به اصلاح</button>
+                                </div>
+                            </div>
+                        `;
+                    });
+                } else {
+                    list.innerHTML = '<div style="padding: 40px; text-align: center; color: #64748b; background: #f8fafc; border-radius: 8px; border: 1px dashed #cbd5e1;">محتوایی برای بررسی وجود ندارد.</div>';
+                }
+            } catch (e) {
+                console.error(e);
+                document.getElementById('contentList').innerHTML = '<div style="color: red; text-align: center;">خطا در دریافت اطلاعات</div>';
+            }
+        }
+
+        async function reviewContent(id, action) {
+            try {
+                const res = await fetch('/api/client_review.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content_id: id, action: action })
+                });
+                const result = await res.json();
+                
+                if (result.status === 'success') {
+                    // Refresh the list to show updated statuses
+                    loadContent();
+                } else {
+                    alert(result.message || 'خطا در ثبت درخواست');
+                }
+            } catch(e) {
+                console.error(e);
+                alert('خطا در ارتباط با سرور');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadContent();
+            const params = new URLSearchParams(window.location.search);
+            const openId = params.get('open');
+            if (openId) {
+                setTimeout(() => {
+                    const el = document.getElementById('card-' + openId);
+                    if (el) {
+                        el.style.boxShadow = "0 0 0 4px var(--primary-color)";
+                        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                }, 500);
+            }
+        });
+    </script>
+</body>
+</html>
